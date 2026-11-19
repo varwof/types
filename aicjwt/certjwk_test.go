@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Jijie Wei (varwof)
-// SPDX-License-Identifier: AGPL-3.0
+// SPDX-License-Identifier: Apache-2.0
 
 package aicjwt
 

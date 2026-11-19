@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Jijie Wei (varwof)
-// SPDX-License-Identifier: AGPL-3.0
+// SPDX-License-Identifier: Apache-2.0
 
 package aicjwt
 
@@ -109,7 +109,7 @@ func AlgForPublicKey(pub any) (string, error) {
 		}
 		return "", fmt.Errorf("unsupported EC curve")
 	case *rsa.PublicKey:
-		if k.Size() >= 3072 {
+		if k.N.BitLen() >= 3072 {
 			return "PS256", nil
 		}
 		return "RS256", nil

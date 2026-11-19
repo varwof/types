@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"strings"
 	"testing"
 	"time"
@@ -358,6 +359,13 @@ func TestAlgForPublicKeyCoverage(t *testing.T) {
 	smallRSA, _ := rsa.GenerateKey(rand.Reader, 2048)
 	if got, _ := AlgForPublicKey(&smallRSA.PublicKey); got != "RS256" {
 		t.Fatalf("small RSA alg = %q", got)
+	}
+	// The threshold is in bits, not bytes: a 3072-bit modulus must select
+	// PS256.  A synthetic modulus keeps the test fast and pins the boundary
+	// without generating a key.
+	largeRSA := &rsa.PublicKey{N: new(big.Int).Lsh(big.NewInt(1), 3071), E: 65537}
+	if got, _ := AlgForPublicKey(largeRSA); got != "PS256" {
+		t.Fatalf("3072-bit RSA alg = %q", got)
 	}
 	if got, _ := AlgForPublicKey(ed25519.PublicKey{1, 2, 3}); got != "EdDSA" {
 		t.Fatalf("Ed25519 alg = %q", got)

@@ -1519,9 +1519,11 @@ are discussed.<a href="#section-abstract-3" class="pilcrow">¶</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.6">
                 <p id="section-toc.1-1.10.2.6.1"><a href="#section-10.6" class="auto internal xref">10.6</a>.  <a href="#name-post-quantum-migration" class="internal xref">Post-Quantum Migration</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.6.2.1">
+                    <p id="section-toc.1-1.10.2.6.2.1.1"><a href="#section-10.6.1" class="auto internal xref">10.6.1</a>.  <a href="#name-post-quantum-deployment-pro" class="internal xref">Post-Quantum Deployment Profile</a></p>
 </li>
-              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10.2.7">
-                <p id="section-toc.1-1.10.2.7.1"><a href="#section-10.7" class="auto internal xref">10.7</a>.  <a href="#name-nonce-replay-protection" class="internal xref">Nonce Replay Protection</a></p>
+                </ul>
 </li>
             </ul>
 </li>
@@ -3814,14 +3816,37 @@ that requires post-quantum or hybrid signatures MUST reject
 classical-only signatures rather than fall back.  The key-binding hash
 (SHA-256 by default, with SHA-384 or SHA3-384 MAY) remains suitable
 for binding PQC SPKI values; SHA-1 MUST NOT be used.<a href="#section-10.6-1" class="pilcrow">¶</a></p>
-</section>
-</div>
-<div id="nonce-replay-protection">
-<section id="section-10.7">
-        <h3 id="name-nonce-replay-protection">
-<a href="#section-10.7" class="section-number selfRef">10.7. </a><a href="#name-nonce-replay-protection" class="section-name selfRef">Nonce Replay Protection</a>
-        </h3>
-<p id="section-10.7-1">The 32-byte nonce in DelegationAuthTBS is signed as part of the DER
+<div id="post-quantum-deployment-profile">
+<section id="section-10.6.1">
+          <h4 id="name-post-quantum-deployment-pro">
+<a href="#section-10.6.1" class="section-number selfRef">10.6.1. </a><a href="#name-post-quantum-deployment-pro" class="section-name selfRef">Post-Quantum Deployment Profile</a>
+          </h4>
+<p id="section-10.6.1-1">Deployments SHOULD select one explicit algorithm policy and MUST NOT
+negotiate it down silently:<a href="#section-10.6.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-10.6.1-2.1">
+              <p id="section-10.6.1-2.1.1"><strong>pqc-required</strong>: accept only pure ML-DSA or Composite ML-DSA for
+DelegationAuthorization signatures and PQC subject keys; reject
+classical-only signatures fail-closed (downgrade protection).<a href="#section-10.6.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-10.6.1-2.2">
+              <p id="section-10.6.1-2.2.1"><strong>hybrid-preferred</strong>: accept classical and PQC during the transition,
+prefer Composite ML-DSA or pure ML-DSA-65 for new issuance, and record
+the signature algorithm in audit records.<a href="#section-10.6.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+            <li class="normal" id="section-10.6.1-2.3">
+              <p id="section-10.6.1-2.3.1"><strong>legacy-classical</strong>: classical-only only for short-lived compatibility,
+with an explicit migration deadline.<a href="#section-10.6.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          </ul>
+<p id="section-10.6.1-3">New deployments SHOULD use ML-DSA-65 or a Composite ML-DSA instantiation
+(such as ML-DSA-65 with ECDSA P-256/P-384, Ed25519, or RSA-PSS with at least
+3072-bit keys) during the transition, and SHOULD align the phase-out of
+classical-only signatures with NIST IR 8547 <span>[<a href="#NIST-IR-8547" class="cite xref">NIST-IR-8547</a>]</span> and deployment
+risk policy.  Implementations SHOULD expose an explicit policy switch and
+MUST apply the PQC certificate size envelope in Section Certificate Size
+Constraints (at least 16 KB accepted, up to 32 KB supported).<a href="#section-10.6.1-3" class="pilcrow">¶</a></p>
+<p id="section-10.6.1-4">The 32-byte nonce in DelegationAuthTBS is signed as part of the DER
 encoding, making it a cryptographic input to the principal's signature
 -- not a plaintext parameter. The CA verifies nonce uniqueness at
 issuance time and persists used nonces. The gateway MAY optionally
@@ -3829,7 +3854,9 @@ maintain a local NonceCache for additional replay detection, but this
 is not required: the primary defense is the CA-level uniqueness check.
 Replay protection is therefore enforced at the CA issuance layer
 (nonce uniqueness at issuance time), not at the gateway runtime; the
-gateway's optional cache is a secondary defense only.<a href="#section-10.7-1" class="pilcrow">¶</a></p>
+gateway's optional cache is a secondary defense only.<a href="#section-10.6.1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
 </section>
 </div>
 </section>
@@ -4569,6 +4596,12 @@ in-toto/SCITT evidence.<a href="#section-19-2.8.1" class="pilcrow">¶</a></p>
 Java/.NET BC ports, cross-language vectors, test results and current
 implementation limitations.<a href="#section-19-2.9.1" class="pilcrow">¶</a></p>
 </li>
+        <li class="normal" id="section-19-2.10">
+          <p id="section-19-2.10.1">Added the Post-Quantum Deployment Profile (pqc-required /
+hybrid-preferred / legacy-classical) aligned with NIST IR 8547, and
+explicit deployment-policy validation hooks in the reference
+implementation.<a href="#section-19-2.10.1" class="pilcrow">¶</a></p>
+</li>
       </ul>
 <p id="section-19-3">draft-wei-aic-identity-cert-02 (2026-10-02):<a href="#section-19-3" class="pilcrow">¶</a></p>
 <ul class="normal">
@@ -4811,8 +4844,12 @@ interoperability results, and measured performance characteristics
 <span class="refAuthor">Asor, R.</span>, <span class="refTitle">"Verifiable Attenuated Delegation for AI Agent Chains"</span>, <time datetime="2026-12" class="refDate">December 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/">https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="PANDEY">[PANDEY]</dt>
-      <dd>
+        <dd>
 <span class="refAuthor">Pandey, K.</span>, <span class="refTitle">"Session-Scoped Authorization for AI Agents: A Per-Tool-Call Authorization Profile Building on WIMSE and OAuth"</span>, <time datetime="2026-12" class="refDate">December 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/draft-pandey-agent-identity/">https://datatracker.ietf.org/doc/draft-pandey-agent-identity/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="NIST-IR-8547">[NIST-IR-8547]</dt>
+      <dd>
+<span class="refAuthor">NIST</span>, <span class="refTitle">"Transition to Post-Quantum Cryptography Standards"</span>, <time datetime="2026-10" class="refDate">October 2026</time>, <span>&lt;<a href="https://csrc.nist.gov/pubs/ir/8547/final">https://csrc.nist.gov/pubs/ir/8547/final</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 </dl>
 </section>

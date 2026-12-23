@@ -545,6 +545,13 @@ equal the JOSE header `alg`; a mismatch MUST be rejected.  A deployment
 policy MAY require ML-DSA and MUST then reject classical-only tokens
 fail-closed (downgrade protection).
 
+Deployments SHOULD select an explicit algorithm policy aligned with
+[NIST-IR-8547]: **pqc-required** (only ML-DSA; classical-only rejected
+fail-closed), **hybrid-preferred** (classical and ML-DSA accepted during the
+transition, ML-DSA preferred for issuance and algorithm recorded for audit),
+or **legacy-classical** (explicit migration deadline).  The policy MUST be
+enforced before signature verification and MUST NOT negotiate down silently.
+
 For ML-DSA public keys, the JWK `kty` is `AKP`, the `pub` member is
 the base64url encoding of the raw FIPS 204 public key, and the JWK
 `alg` member is REQUIRED and identifies the parameter set.  A private
@@ -1892,6 +1899,10 @@ draft-ietf-wimse-aims-01, November 2026, work in progress (WIMSE WG).
 [ASOR] Asor, R., "Verifiable Attenuated Delegation for AI Agent Chains",
 draft-asor-wimse-agent-delegation-chain-04, December 2026, work in progress.
 
+[NIST-IR-8547] National Institute of Standards and Technology,
+"Transition to Post-Quantum Cryptography Standards", NIST IR 8547,
+October 2026, <https://csrc.nist.gov/pubs/ir/8547/final>.
+
 [PEDIGREE] Rampalli, V., "PEDIGREE Verifiable Delegated Identity",
 draft-rampalli-pedigree, work in progress.
 
@@ -1979,6 +1990,25 @@ not take the place of a WPT.  A deployment that uses the WIMSE WIT
 workload identity and proof layers; AIC-JWT remains the authorization
 carrier and, where it gates WIT-SVID issuance, is evaluated before
 issuance.
+
+## Per-call and transaction binding
+
+AIC-JWT is a credential representation, not a transaction token or a
+per-request authorization receipt.  For per-tool-call or transaction-level
+authorization, deployments SHOULD:
+
+* re-evaluate the required capability and its parameters for each request
+  (for example with CLC) and combine the result with the session token rather
+  than treating the token's capability list as pre-approved for every call;
+* bind the concrete request to the token with DPoP proof (`ath`) and/or a
+  WIMSE WPT [WPT] or an OAuth transaction token carrying a request digest;
+* produce a per-call audit or evidence receipt recording the evaluated
+  operation, parameters, decision, and token/credential digest; and
+* reject any request whose operation or parameters fall outside the
+  token's capability container or the deployment's transaction binding.
+
+These mechanisms compose with AIC-JWT; they do not change its claims or
+extend the protection of an unbound bearer token.
 
 ---
 
@@ -2075,6 +2105,9 @@ draft-wei-aic-jwt-03 (2026-12-23):
 * Refreshed Implementation Status (2026-12-23): Go + CIRCL ML-DSA/AKP,
   Java/.NET SDK ports (including Composite X.509), cross-language vectors,
   and test results.
+* Added the explicit PQC deployment policy (aligned with NIST IR 8547) and
+  an informative per-call/transaction binding and WIT/WPT composition
+  subsection.
 
 draft-wei-aic-jwt-02 (2026-10-02):
 

@@ -128,20 +128,20 @@ Internet-Draft                   AIC-JWT                   December 2026
      4.5.  Algorithm Allowlist . . . . . . . . . . . . . . . . . . .  14
    5.  Claims  . . . . . . . . . . . . . . . . . . . . . . . . . . .  16
      5.1.  Outer Claims  . . . . . . . . . . . . . . . . . . . . . .  16
-       5.1.1.  Standard Claims . . . . . . . . . . . . . . . . . . .  16
+       5.1.1.  Standard Claims . . . . . . . . . . . . . . . . . . .  17
        5.1.2.  The aic Claim . . . . . . . . . . . . . . . . . . . .  18
-       5.1.3.  The da Claim  . . . . . . . . . . . . . . . . . . . .  19
+       5.1.3.  The da Claim  . . . . . . . . . . . . . . . . . . . .  20
      5.2.  DA JWT Payload  . . . . . . . . . . . . . . . . . . . . .  20
      5.3.  PA JWT Payload  . . . . . . . . . . . . . . . . . . . . .  22
-     5.4.  Mapping from ASN.1  . . . . . . . . . . . . . . . . . . .  22
-   6.  Capabilities and Matching . . . . . . . . . . . . . . . . . .  23
+     5.4.  Mapping from ASN.1  . . . . . . . . . . . . . . . . . . .  23
+   6.  Capabilities and Matching . . . . . . . . . . . . . . . . . .  24
      6.1.  Capability Object . . . . . . . . . . . . . . . . . . . .  24
-     6.2.  Identifier Matching . . . . . . . . . . . . . . . . . . .  24
+     6.2.  Identifier Matching . . . . . . . . . . . . . . . . . . .  25
      6.3.  Capability Subset and Parameter Semantics . . . . . . . .  26
    7.  Authorization Constraints . . . . . . . . . . . . . . . . . .  27
    8.  Delegation Model  . . . . . . . . . . . . . . . . . . . . . .  28
      8.1.  Delegation Modes  . . . . . . . . . . . . . . . . . . . .  28
-     8.2.  Permission Intersection . . . . . . . . . . . . . . . . .  28
+     8.2.  Permission Intersection . . . . . . . . . . . . . . . . .  29
      8.3.  Multi-level Delegation  . . . . . . . . . . . . . . . . .  29
    9.  Credential Bundle (Optional)  . . . . . . . . . . . . . . . .  30
      9.1.  Bundle Composition  . . . . . . . . . . . . . . . . . . .  30
@@ -183,14 +183,15 @@ Internet-Draft                   AIC-JWT                   December 2026
      15.3.  OAuth Token Type URN . . . . . . . . . . . . . . . . . .  43
      15.4.  OAuth Authorization Server Metadata  . . . . . . . . . .  43
    16. Compatibility with the Varwof Unified JWT Profile . . . . . .  43
+     16.1.  Per-call and transaction binding . . . . . . . . . . . .  46
    17. Intellectual Property . . . . . . . . . . . . . . . . . . . .  46
-   18. Implementation Status . . . . . . . . . . . . . . . . . . . .  46
-   19. Acknowledgements  . . . . . . . . . . . . . . . . . . . . . .  47
-   20. Change Log  . . . . . . . . . . . . . . . . . . . . . . . . .  47
-   21. References  . . . . . . . . . . . . . . . . . . . . . . . . .  50
-     21.1.  Normative References . . . . . . . . . . . . . . . . . .  50
+   18. Implementation Status . . . . . . . . . . . . . . . . . . . .  47
+   19. Acknowledgements  . . . . . . . . . . . . . . . . . . . . . .  48
+   20. Change Log  . . . . . . . . . . . . . . . . . . . . . . . . .  48
+   21. References  . . . . . . . . . . . . . . . . . . . . . . . . .  51
+     21.1.  Normative References . . . . . . . . . . . . . . . . . .  51
      21.2.  Informative References . . . . . . . . . . . . . . . . .  53
-   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  54
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  55
 
 1.  Introduction
 
@@ -216,8 +217,7 @@ Internet-Draft                   AIC-JWT                   December 2026
    *  OAuth 2.0 [RFC6749] ecosystems use bearer tokens and token
       exchanges;
 
-   *  serverless and managed gateways terminate TLS on behalf of the
-      application.
+
 
 
 
@@ -225,6 +225,9 @@ Wei                       Expires 26 June 2027                  [Page 4]
 
 Internet-Draft                   AIC-JWT                   December 2026
 
+
+   *  serverless and managed gateways terminate TLS on behalf of the
+      application.
 
    In these contexts, the AIC data model needs an application-layer
    carrier.  This document defines that carrier as a JSON Web Token
@@ -271,9 +274,6 @@ Internet-Draft                   AIC-JWT                   December 2026
 
                                   Table 1
 
-   The two profiles share the same semantic elements, including the
-   agent identity, principal identity, the Capability container
-   (schemeId/capabilityId/parameters), delegation mode, authorization
 
 
 
@@ -282,6 +282,9 @@ Wei                       Expires 26 June 2027                  [Page 5]
 Internet-Draft                   AIC-JWT                   December 2026
 
 
+   The two profiles share the same semantic elements, including the
+   agent identity, principal identity, the Capability container
+   (schemeId/capabilityId/parameters), delegation mode, authorization
    constraints, the DelegationAuthorization structure, the permission
    intersection model, capability glob matching, and the credential-
    bundle verification semantics.
@@ -323,11 +326,8 @@ Internet-Draft                   AIC-JWT                   December 2026
 
    Out of scope:
 
-   *  authorization semantics and policy evaluation -- this document
-      does not define or modify how capabilities, grants, or
-      authorization constraints are evaluated; those semantics are
-      defined by [AIC], deployment policy, or an external authorization
-      language such as [CLC];
+
+
 
 
 
@@ -337,6 +337,12 @@ Wei                       Expires 26 June 2027                  [Page 6]
 
 Internet-Draft                   AIC-JWT                   December 2026
 
+
+   *  authorization semantics and policy evaluation -- this document
+      does not define or modify how capabilities, grants, or
+      authorization constraints are evaluated; those semantics are
+      defined by [AIC], deployment policy, or an external authorization
+      language such as [CLC];
 
    *  obligations, PDP behavior, or any mechanism that changes the
       scopes or the authority of an issued token after issuance;
@@ -381,12 +387,6 @@ Internet-Draft                   AIC-JWT                   December 2026
       deployments, the issuer is a CA or other configured PKI issuer; in
       OAuth deployments, it is an authorization server (AS).
 
-   Audit actor vs. OAuth actor:  The audit actor recorded per
-
-
-
-
-
 
 
 Wei                       Expires 26 June 2027                  [Page 7]
@@ -394,6 +394,7 @@ Wei                       Expires 26 June 2027                  [Page 7]
 Internet-Draft                   AIC-JWT                   December 2026
 
 
+   Audit actor vs. OAuth actor:  The audit actor recorded per
       Section 8.1 is the principal in representative mode (the agent is
       the executor).  This is distinct from the RFC 8693 act claim
       (Section 5.1.1), which names the executing agent on tokens whose
@@ -439,7 +440,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    may differ; any mapping between them is an issuance-time profile
    decision, not AIC-JWT semantics.  Profile-specific WIT/WPT mappings
    are out of scope for this document.
-
 
 
 
@@ -858,6 +858,14 @@ Internet-Draft                   AIC-JWT                   December 2026
    policy MAY require ML-DSA and MUST then reject classical-only tokens
    fail-closed (downgrade protection).
 
+   Deployments SHOULD select an explicit algorithm policy aligned with
+   [NIST-IR-8547]: *pqc-required* (only ML-DSA; classical-only rejected
+   fail-closed), *hybrid-preferred* (classical and ML-DSA accepted
+   during the transition, ML-DSA preferred for issuance and algorithm
+   recorded for audit), or *legacy-classical* (explicit migration
+   deadline).  The policy MUST be enforced before signature verification
+   and MUST NOT negotiate down silently.
+
    For ML-DSA public keys, the JWK kty is AKP, the pub member is the
    base64url encoding of the raw FIPS 204 public key, and the JWK alg
    member is REQUIRED and identifies the parameter set.  A private AKP
@@ -880,6 +888,16 @@ Internet-Draft                   AIC-JWT                   December 2026
    inside the namespaced aic claim to avoid collisions with registered
    JWT and OAuth claims.
 
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 16]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
 5.1.1.  Standard Claims
 
    *  iss (REQUIRED): the issuer identifier per [RFC7519].  Where the
@@ -890,14 +908,6 @@ Internet-Draft                   AIC-JWT                   December 2026
       agentId; the agent is the authorized accessor (RFC 7523 Section 3,
       item 2A).  In representative mode it is the resource owner /
       principal identifier (realm:id), matching the DA sub, and the
-
-
-
-Wei                       Expires 26 June 2027                 [Page 16]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
       agent appears in the act member below.  The agent is always bound
       to the token by cnf.  SPIFFE JWT-SVID projections (Section 16)
       replace sub with the SPIFFE ID for that projection only.  In OAuth
@@ -930,6 +940,20 @@ Internet-Draft                   AIC-JWT                   December 2026
    *  nbf (OPTIONAL): NumericDate before which the token MUST NOT be
       accepted.
 
+
+
+
+
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 17]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
    *  jti (REQUIRED): a unique token identifier used for replay
       prevention and status lists.  This profile uses a one-DA-per-
       issued- token model: when a DA JWT is present, jti MUST equal the
@@ -946,14 +970,6 @@ Internet-Draft                   AIC-JWT                   December 2026
       Where a deployment uses mTLS, the verifier MAY cross-check the
       mTLS client certificate key against cnf (Section 3.3).  When the
       DA is da.ver=3, the principal-signed DA also binds the delegated
-
-
-
-Wei                       Expires 26 June 2027                 [Page 17]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
       authorization to the Agent key through agent_key_binding; the
       verifier MUST require the key identified by cnf to match that
       binding.  A da.ver=2 DA is the legacy claim set (the JWT
@@ -987,6 +1003,13 @@ Internet-Draft                   AIC-JWT                   December 2026
 
    *  ver (REQUIRED): AIC-JWT profile version, currently 1.
 
+
+
+Wei                       Expires 26 June 2027                 [Page 18]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
    *  principal (REQUIRED): the principal binding, with members:
 
       -  realm (REQUIRED): globally unique namespace, 1 to 128
@@ -1001,14 +1024,6 @@ Internet-Draft                   AIC-JWT                   December 2026
          certificate, or (b) the [RFC7638] JWK thumbprint (jkt) of the
          principal's JWK in pure-JSON deployments.  The hash_alg member
          disambiguates.
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 18]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
 
       -  hash_alg (REQUIRED when key_hash is an SPKI hash): the hash
          algorithm name (e.g., sha-256, sha-384, sha-512, sha3-256, sm3)
@@ -1042,6 +1057,15 @@ Internet-Draft                   AIC-JWT                   December 2026
       Unknown extensions with critical: true MUST cause rejection;
       unknown extensions with critical: false (default) MAY be ignored.
 
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 19]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
 5.1.3.  The da Claim
 
    The da claim (CONDITIONAL) contains the complete DA JWT string.  It
@@ -1053,18 +1077,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    When present, the verifier MUST validate the DA JWT and MUST check
    consistency between the DA JWT payload and the outer aic claim
    (Section 11).
-
-
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 19]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
 
 5.2.  DA JWT Payload
 
@@ -1100,6 +1112,16 @@ Internet-Draft                   AIC-JWT                   December 2026
       -  hash_alg (REQUIRED): the hash algorithm name (e.g., sha-256,
          sha-384, sha-512, sha3-256, sm3) or its ASN.1 OID string.
 
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 20]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
       -  key_hash (REQUIRED): the base64url [RFC4648] encoding of
          hash_alg(SPKI DER) over the Agent certificate's
          SubjectPublicKeyInfo, matching the X.509 AgentKeyBinding
@@ -1110,17 +1132,6 @@ Internet-Draft                   AIC-JWT                   December 2026
 
    *  iss (REQUIRED): the principal identifier realm:id; MUST equal the
       realm and id of the principal binding (RFC 7523 issuer).
-
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 20]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
 
    *  sub (REQUIRED): mode-dependent grant subject.  In authorized mode
       MUST equal agent_id; in representative mode MUST equal the
@@ -1160,6 +1171,13 @@ Internet-Draft                   AIC-JWT                   December 2026
    *  requested_lifetime (REQUIRED): 1 to 86400 seconds; SHOULD be 3600
       to 86400.
 
+
+
+Wei                       Expires 26 June 2027                 [Page 21]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
    *  ts (REQUIRED): NumericDate of the principal's signature.
 
    *  nonce (REQUIRED): the unpadded base64url encoding of exactly 32
@@ -1170,13 +1188,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    by RFC 7515 (that is, the payload is not a DER encoding; JSON field
    order in the signed payload is the order produced by the JWS
    serialization and MUST be preserved as signed).
-
-
-
-Wei                       Expires 26 June 2027                 [Page 21]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
 
 5.3.  PA JWT Payload
 
@@ -1216,6 +1227,13 @@ Internet-Draft                   AIC-JWT                   December 2026
    carrying the PrincipalAuthorization extension MAY be presented in the
    bundle as x5c; the verifier then evaluates the ASN.1 form.
 
+
+
+Wei                       Expires 26 June 2027                 [Page 22]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
 5.4.  Mapping from ASN.1
 
    +=================================+================================+
@@ -1226,14 +1244,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    | agentId                         | sub (outer), agent_id (DA)     |
    +---------------------------------+--------------------------------+
    | principalUid.realm              | aic.principal.realm            |
-
-
-
-Wei                       Expires 26 June 2027                 [Page 22]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    +---------------------------------+--------------------------------+
    | principalUid.identifier         | aic.principal.id               |
    +---------------------------------+--------------------------------+
@@ -1272,16 +1282,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    |                                 | jti (RFC 7523 claims)          |
    +---------------------------------+--------------------------------+
 
-                                 Table 4
-
-   DelegationAuthorization.version is not aic.ver: it maps to the DA
-   claim-set version with the historical offset above (X.509 AIC DA v1
-   [AIC] = da.ver=2; X.509 AIC DA v2 [AIC] = da.ver=3).
-
-6.  Capabilities and Matching
-
-
-
 
 
 
@@ -1289,6 +1289,14 @@ Wei                       Expires 26 June 2027                 [Page 23]
 
 Internet-Draft                   AIC-JWT                   December 2026
 
+
+                                 Table 4
+
+   DelegationAuthorization.version is not aic.ver: it maps to the DA
+   claim-set version with the historical offset above (X.509 AIC DA v1
+   [AIC] = da.ver=2; X.509 AIC DA v2 [AIC] = da.ver=3).
+
+6.  Capabilities and Matching
 
 6.1.  Capability Object
 
@@ -1327,14 +1335,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    decision of a resource server or gateway.  Deployment-local execution
    policy is outside the AIC-JWT credential.
 
-6.2.  Identifier Matching
-
-   For schemes that use the HTTP-style capability syntax, the matchable
-   identifier is the full identifier scheme + ":" + id (for example,
-   http:GET:/api/v1/users).  The scheme member is the exact first
-   component of the full identifier and MUST NOT be wildcarded; the glob
-   operators below apply to the id portion after the scheme prefix.
-
 
 
 
@@ -1345,6 +1345,14 @@ Wei                       Expires 26 June 2027                 [Page 24]
 
 Internet-Draft                   AIC-JWT                   December 2026
 
+
+6.2.  Identifier Matching
+
+   For schemes that use the HTTP-style capability syntax, the matchable
+   identifier is the full identifier scheme + ":" + id (for example,
+   http:GET:/api/v1/users).  The scheme member is the exact first
+   component of the full identifier and MUST NOT be wildcarded; the glob
+   operators below apply to the id portion after the scheme prefix.
 
     +========================+=============+=========================+
     | Pattern                | Meaning     | Example                 |
@@ -1379,6 +1387,21 @@ Internet-Draft                   AIC-JWT                   December 2026
    exact.  A bare * without a scheme prefix MUST NOT be interpreted as a
    cross-scheme capability.
 
+
+
+
+
+
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 25]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
    The full identifier is matched as a two-level token stream: the
    pattern and target are first split on : into the scheme and id
    components, and each id component is then split on /.  * matches
@@ -1394,14 +1417,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    character classes are per-segment matching operators and do not by
    themselves define an authorization precedence.  If more than one
    capability pattern matches, the scheme defines whether and how the
-
-
-
-Wei                       Expires 26 June 2027                 [Page 25]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    matching entries combine, and the result MUST be deterministic.  If
    no capability grant matches the requested capability, the capability
    MUST be denied.
@@ -1435,6 +1450,14 @@ Internet-Draft                   AIC-JWT                   December 2026
    agent value (which is at least as restrictive as the grant),
    evaluated according to scheme semantics.
 
+
+
+
+Wei                       Expires 26 June 2027                 [Page 26]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
    This specification does not define a universal ordering or
    intersection operation over arbitrary JSON values; scheme-specific
    implementations MUST define subset semantics for every parameter type
@@ -1447,16 +1470,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    authorization constraints (Section 7).  The final execution decision
    MAY additionally be restricted by deployment-local gateway or
    resource-server policy, which is outside the AIC-JWT credential.
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 26]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
 
 7.  Authorization Constraints
 
@@ -1492,6 +1505,15 @@ Internet-Draft                   AIC-JWT                   December 2026
    versioning and type registration, not by ignoring unknown security
    constraints.
 
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 27]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
    Constraint semantics that depend on evaluation scope or time MUST be
    unambiguous.  For max-concurrent, the default scope is the number of
    concurrent executions of the agent identified by this credential at
@@ -1506,13 +1528,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    policy.  PA constraints are principal-level authorization boundaries.
    The two are evaluated independently; there is no subset relationship
    between them.
-
-
-
-Wei                       Expires 26 June 2027                 [Page 27]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
 
    Runtime policy (timeouts, retries, rate limits, routing) MUST NOT be
    placed in authorizationConstraints; it remains in gateway local
@@ -1546,6 +1561,15 @@ Internet-Draft                   AIC-JWT                   December 2026
    the principal's current grants P_grants(t).  Wide scope x short
    lifetime, with runtime P_grants(t) intersection at each operation.
 
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 28]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
 8.2.  Permission Intersection
 
    The effective AIC authority is the intersection of principal grants
@@ -1562,13 +1586,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    grants P_grants(t) for each operation.  Gateway local runtime policy
    (T_policy) is an additional enforcement layer and MUST NOT be
    confused with the AIC authorization layers:
-
-
-
-Wei                       Expires 26 June 2027                 [Page 28]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
 
    Permit(request) = Permit_AIC(request) (AND) GatewayPolicy(request,
    T_policy)
@@ -1601,6 +1618,14 @@ Internet-Draft                   AIC-JWT                   December 2026
    establish all of the following: the hop signer holds an explicit
    delegation authority; the delegated capabilities are a subset of the
    delegator's effective capabilities; chain_depth increases by exactly
+
+
+
+Wei                       Expires 26 June 2027                 [Page 29]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
    one per hop; and chain_depth does not exceed max_depth.  Cycles are
    prevented by strictly monotonic chain_depth.  Deployments SHOULD use
    max_depth = 1; larger values MAY be supported only with equivalent
@@ -1618,14 +1643,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    bounded depth and loop prevention, attribution to the root principal,
    and a stated legal basis at each hop.  A deployment that uses deeper
    chains inherits one specific consequence: *responsibility boundaries
-
-
-
-Wei                       Expires 26 June 2027                 [Page 29]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    blur as the chain grows*, because each intermediate agent acts under
    authority it received and then passes it on, so the legal status of
    the intermediate agents and the audit actor semantics become
@@ -1658,6 +1675,13 @@ Internet-Draft                   AIC-JWT                   December 2026
 
    *  the principal key material:
 
+
+
+Wei                       Expires 26 June 2027                 [Page 30]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
       -  in PKI mode: the principal's X.509 certificate chain (x5c),
          from which the verifier extracts the SPKI and computes
          hash_alg(SPKI); or
@@ -1669,18 +1693,6 @@ Internet-Draft                   AIC-JWT                   December 2026
       carrying the PrincipalAuthorization extension;
 
    *  optionally, intermediate CA certificates or issuer JWKS entries.
-
-
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 30]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
 
 9.2.  Principal Binding Check
 
@@ -1718,18 +1730,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    X.509 AIC profile and its credential bundle).  In air-gapped
    deployments that still use the JSON profile, the verifier MUST accept
    the risk that a token revoked after its last status check may be
-   accepted until the next cache refresh; mitigations include short
-   lifetime windows (RECOMMENDED <= 1 hour) and locally cached status
-   lists.  Deployments that require offline self-contained authorization
-   decisions SHOULD use the X.509 AIC (mTLS) profile instead.
-
-
-
-
-
-
-
-
 
 
 
@@ -1737,6 +1737,11 @@ Wei                       Expires 26 June 2027                 [Page 31]
 
 Internet-Draft                   AIC-JWT                   December 2026
 
+
+   accepted until the next cache refresh; mitigations include short
+   lifetime windows (RECOMMENDED <= 1 hour) and locally cached status
+   lists.  Deployments that require offline self-contained authorization
+   decisions SHOULD use the X.509 AIC (mTLS) profile instead.
 
 9.4.  Browser Key Material
 
@@ -1781,11 +1786,6 @@ Internet-Draft                   AIC-JWT                   December 2026
    by cnf matches agent_key_binding before signing.  A da.ver=2 DA
    carries no Agent key binding and is accepted only under the legacy
    substitution mitigations (Section 13).
-
-
-
-
-
 
 
 
@@ -2529,6 +2529,32 @@ Internet-Draft                   AIC-JWT                   December 2026
    carrier and, where it gates WIT-SVID issuance, is evaluated before
    issuance.
 
+16.1.  Per-call and transaction binding
+
+   AIC-JWT is a credential representation, not a transaction token or a
+   per-request authorization receipt.  For per-tool-call or transaction-
+   level authorization, deployments SHOULD:
+
+   *  re-evaluate the required capability and its parameters for each
+      request (for example with CLC) and combine the result with the
+      session token rather than treating the token's capability list as
+      pre-approved for every call;
+
+   *  bind the concrete request to the token with DPoP proof (ath) and/
+      or a WIMSE WPT [WPT] or an OAuth transaction token carrying a
+      request digest;
+
+   *  produce a per-call audit or evidence receipt recording the
+      evaluated operation, parameters, decision, and token/credential
+      digest; and
+
+   *  reject any request whose operation or parameters fall outside the
+      token's capability container or the deployment's transaction
+      binding.
+
+   These mechanisms compose with AIC-JWT; they do not change its claims
+   or extend the protection of an unbound bearer token.
+
 17.  Intellectual Property
 
    This document is subject to BCP 79 (RFC 8179).  The author has filed
@@ -2541,6 +2567,16 @@ Internet-Draft                   AIC-JWT                   December 2026
    implementers; the author will file an IPR disclosure covering this
    document on the same terms in accordance with BCP 79.  Any applicable
    IPR disclosures are available through the IETF IPR disclosure system.
+
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 46]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
 18.  Implementation Status
 
@@ -2571,13 +2607,6 @@ Internet-Draft                   AIC-JWT                   December 2026
       via BC's algorithm-agnostic public APIs).  Both SDKs include ML-
       DSA agent identity keys (AgentKey) and test suites pass.
 
-
-
-Wei                       Expires 26 June 2027                 [Page 46]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    The Go core is maintained in github.com/varwof/types (package types/
    aicjwt); the wrapper, OAuth protocol-layer simulation, and the
    TypeScript/WebCrypto implementation are in https://github.com/varwof/
@@ -2591,6 +2620,19 @@ Internet-Draft                   AIC-JWT                   December 2026
    ML-DSA vectors cover five algorithms (signatures, SPKIs, self-signed
    certificates, and AKP JWK round trips) between Go/CIRCL, Java/
    BouncyCastle, and .NET/BouncyCastle.
+
+
+
+
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 47]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    Release state: the public CLC draft is -02 (CLC-1.19); the working
    tree contains CLC-1.20.  AIC-JWT's ML-DSA and Ed25519 support and the
@@ -2621,19 +2663,6 @@ Internet-Draft                   AIC-JWT                   December 2026
       recommended, 64 KB hard limit), and documented that WebCrypto has
       no native ML-DSA/AKP support.
 
-
-
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 47]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    *  Added ML-DSA key-binding notes for X.509 SPKI hashes and AKP JWK
       thumbprints.  Composite ML-DSA is X.509-only in this revision; the
       JOSE WG draft draft-ietf-jose-pq-composite-sigs-07 defines five
@@ -2650,6 +2679,20 @@ Internet-Draft                   AIC-JWT                   December 2026
    *  Refreshed Implementation Status (2026-12-23): Go + CIRCL ML-DSA/
       AKP, Java/.NET SDK ports (including Composite X.509), cross-
       language vectors, and test results.
+
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 48]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
+   *  Added the explicit PQC deployment policy (aligned with NIST IR
+      8547) and an informative per-call/transaction binding and WIT/WPT
+      composition subsection.
 
    draft-wei-aic-jwt-02 (2026-10-02):
 
@@ -2679,17 +2722,6 @@ Internet-Draft                   AIC-JWT                   December 2026
 
    draft-wei-aic-jwt-01 (2026-09-05; revised 2026-09-08):
 
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 48]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    *  The DA JWT carries the RFC 7523 claims iss, sub, aud, exp and jti
       (jti = nonce; exp = ts + requested_lifetime), making the
       Section 10.2 jwt-bearer presentation interoperable (resolves
@@ -2706,6 +2738,13 @@ Internet-Draft                   AIC-JWT                   December 2026
    *  A deployment whose accountable operator differs from the resource
       owner MUST represent the operator separately; recorded as future
       work.
+
+
+
+Wei                       Expires 26 June 2027                 [Page 49]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    *  DA ver bumped to 2 for the -01 claim set; ver=1 is the -00 shape
       and is rejected, making the schema break explicit.
@@ -2737,15 +2776,6 @@ Internet-Draft                   AIC-JWT                   December 2026
       nonce is the unpadded base64url encoding of exactly 32 octets;
       examples corrected accordingly.
 
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 49]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    *  Wording alignment (2026-09-08): clarified that AIC-JWT is not
       inherently sender-constrained and requires an enforced proof-of-
       possession mechanism for sender binding (Section 13.2); constraint
@@ -2758,6 +2788,19 @@ Internet-Draft                   AIC-JWT                   December 2026
       with regression tests for the claims and role model above.
 
    draft-wei-aic-jwt-00 (2026-08-24):
+
+
+
+
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 50]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    *  Initial individual submission.  Established AIC-JWT as the JWT
       application-layer representation of the AIC X.509 model: an
@@ -2792,16 +2835,6 @@ Internet-Draft                   AIC-JWT                   December 2026
               (JWT)", RFC 7519, DOI 10.17487/RFC7519, May 2015,
               <https://www.rfc-editor.org/rfc/rfc7519>.
 
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 50]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    [RFC7523]  Jones, M., Campbell, B., and C. Mortimore, "JSON Web Token
               (JWT) Profile for OAuth 2.0 Client Authentication and
               Authorization Grants", RFC 7523, DOI 10.17487/RFC7523, May
@@ -2815,6 +2848,15 @@ Internet-Draft                   AIC-JWT                   December 2026
               Possession Key Semantics for JSON Web Tokens (JWTs)",
               RFC 7800, DOI 10.17487/RFC7800, April 2016,
               <https://www.rfc-editor.org/rfc/rfc7800>.
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 51]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
@@ -2849,15 +2891,6 @@ Internet-Draft                   AIC-JWT                   December 2026
               Possession (DPoP)", RFC 9449, DOI 10.17487/RFC9449,
               September 2023, <https://www.rfc-editor.org/rfc/rfc9449>.
 
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 51]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    [RFC9470]  Bertocci, V. and B. Campbell, "OAuth 2.0 Step Up
               Authentication Challenge Protocol", RFC 9470,
               DOI 10.17487/RFC9470, September 2023,
@@ -2872,6 +2905,14 @@ Internet-Draft                   AIC-JWT                   December 2026
               and Certificate-Bound Access Tokens", RFC 8705,
               DOI 10.17487/RFC8705, February 2020,
               <https://www.rfc-editor.org/rfc/rfc8705>.
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 52]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    [RFC9864]  Jones, M.B. and O. Steele, "Fully-Specified Algorithms for
               JSON Object Signing and Encryption (JOSE) and CBOR Object
@@ -2906,14 +2947,6 @@ Internet-Draft                   AIC-JWT                   December 2026
               <https://datatracker.ietf.org/doc/draft-wei-aic-identity-
               cert/>.
 
-
-
-
-Wei                       Expires 26 June 2027                 [Page 52]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
 21.2.  Informative References
 
    [RFC5280]  Cooper, D., Santesson, S., Farrell, S., Boeyen, S.,
@@ -2926,6 +2959,16 @@ Internet-Draft                   AIC-JWT                   December 2026
               Code: The Implementation Status Section", BCP 205,
               RFC 7942, DOI 10.17487/RFC7942, July 2016,
               <https://www.rfc-editor.org/rfc/rfc7942>.
+
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 53]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    [DAAP]     Kumar, S., "Delegated Agent Authorization Protocol
               (DAAP)", March 2026, <https://datatracker.ietf.org/doc/
@@ -2962,23 +3005,26 @@ Internet-Draft                   AIC-JWT                   December 2026
               Chains", December 2026, <https://datatracker.ietf.org/doc/
               draft-asor-wimse-agent-delegation-chain/>.
 
-
-
-
-Wei                       Expires 26 June 2027                 [Page 53]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    [JOSE-COMPOSITE]
               Prabel, L., Sun, S., Gray, J., and T. Reddy, "PQ/T Hybrid
               Composite Signatures for JOSE and COSE", November 2026,
               <https://datatracker.ietf.org/doc/draft-ietf-jose-pq-
               composite-sigs/>.
 
+   [NIST-IR-8547]
+              NIST, "Transition to Post-Quantum Cryptography Standards",
+              October 2026, <https://csrc.nist.gov/pubs/ir/8547/final>.
+
    [WIT]      "Workload Identity Token (WIT)", September 2026,
               <https://datatracker.ietf.org/doc/draft-ietf-wimse-
               workload-creds/>.
+
+
+
+Wei                       Expires 26 June 2027                 [Page 54]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    [WPT]      "Workload Proof Token (WPT)", September 2026,
               <https://datatracker.ietf.org/doc/draft-ietf-wimse-wpt/>.
@@ -3021,4 +3067,14 @@ Author's Address
 
 
 
-Wei                       Expires 26 June 2027                 [Page 54]
+
+
+
+
+
+
+
+
+
+
+Wei                       Expires 26 June 2027                 [Page 55]

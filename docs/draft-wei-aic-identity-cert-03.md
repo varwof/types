@@ -182,6 +182,14 @@ informative:
         name: K. Pandey
     date: 2026-12
     target: https://datatracker.ietf.org/doc/draft-pandey-agent-identity/
+  NIST-IR-8547:
+    title: Transition to Post-Quantum Cryptography Standards
+    author:
+      -
+        ins: NIST
+        name: National Institute of Standards and Technology
+    date: 2026-10
+    target: https://csrc.nist.gov/pubs/ir/8547/final
 
 --- abstract
 
@@ -1834,7 +1842,28 @@ classical-only signatures rather than fall back.  The key-binding hash
 (SHA-256 by default, with SHA-384 or SHA3-384 MAY) remains suitable
 for binding PQC SPKI values; SHA-1 MUST NOT be used.
 
-## Nonce Replay Protection
+### Post-Quantum Deployment Profile
+
+Deployments SHOULD select one explicit algorithm policy and MUST NOT
+negotiate it down silently:
+
+* **pqc-required**: accept only pure ML-DSA or Composite ML-DSA for
+  DelegationAuthorization signatures and PQC subject keys; reject
+  classical-only signatures fail-closed (downgrade protection).
+* **hybrid-preferred**: accept classical and PQC during the transition,
+  prefer Composite ML-DSA or pure ML-DSA-65 for new issuance, and record
+  the signature algorithm in audit records.
+* **legacy-classical**: classical-only only for short-lived compatibility,
+  with an explicit migration deadline.
+
+New deployments SHOULD use ML-DSA-65 or a Composite ML-DSA instantiation
+(such as ML-DSA-65 with ECDSA P-256/P-384, Ed25519, or RSA-PSS with at least
+3072-bit keys) during the transition, and SHOULD align the phase-out of
+classical-only signatures with NIST IR 8547 [NIST-IR-8547] and deployment
+risk policy.  Implementations SHOULD expose an explicit policy switch and
+MUST apply the PQC certificate size envelope in Section Certificate Size
+Constraints (at least 16 KB accepted, up to 32 KB supported).
+
 
 The 32-byte nonce in DelegationAuthTBS is signed as part of the DER
 encoding, making it a cryptographic input to the principal's signature
@@ -2306,6 +2335,10 @@ draft-wei-aic-identity-cert-03 (2026-12-23):
 * Refreshed Implementation Status (2026-12-23): Go + CIRCL PQC/Composite,
   Java/.NET BC ports, cross-language vectors, test results and current
   implementation limitations.
+* Added the Post-Quantum Deployment Profile (pqc-required /
+  hybrid-preferred / legacy-classical) aligned with NIST IR 8547, and
+  explicit deployment-policy validation hooks in the reference
+  implementation.
 
 draft-wei-aic-identity-cert-02 (2026-10-02):
 

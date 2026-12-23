@@ -1620,6 +1620,11 @@ security considerations for the AIC-JWT representation are included.<a href="#se
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16">
             <p id="section-toc.1-1.16.1"><a href="#section-16" class="auto internal xref">16</a>. <a href="#name-compatibility-with-the-varw" class="internal xref">Compatibility with the Varwof Unified JWT Profile</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.16.2.1">
+                <p id="section-toc.1-1.16.2.1.1"><a href="#section-16.1" class="auto internal xref">16.1</a>.  <a href="#name-per-call-and-transaction-bi" class="internal xref">Per-call and transaction binding</a></p>
+</li>
+            </ul>
 </li>
           <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.17">
             <p id="section-toc.1-1.17.1"><a href="#section-17" class="auto internal xref">17</a>. <a href="#name-intellectual-property" class="internal xref">Intellectual Property</a></p>
@@ -2410,7 +2415,13 @@ type.  For an <code>AKP</code> JWK, the JWK <code>alg</code> member is REQUIRED 
 equal the JOSE header <code>alg</code>; a mismatch MUST be rejected.  A deployment
 policy MAY require ML-DSA and MUST then reject classical-only tokens
 fail-closed (downgrade protection).<a href="#section-4.5-4" class="pilcrow">¶</a></p>
-<p id="section-4.5-5">For ML-DSA public keys, the JWK <code>kty</code> is <code>AKP</code>, the <code>pub</code> member is
+<p id="section-4.5-5">Deployments SHOULD select an explicit algorithm policy aligned with
+<span>[<a href="#NIST-IR-8547" class="cite xref">NIST-IR-8547</a>]</span>: <strong>pqc-required</strong> (only ML-DSA; classical-only rejected
+fail-closed), <strong>hybrid-preferred</strong> (classical and ML-DSA accepted during the
+transition, ML-DSA preferred for issuance and algorithm recorded for audit),
+or <strong>legacy-classical</strong> (explicit migration deadline).  The policy MUST be
+enforced before signature verification and MUST NOT negotiate down silently.<a href="#section-4.5-5" class="pilcrow">¶</a></p>
+<p id="section-4.5-6">For ML-DSA public keys, the JWK <code>kty</code> is <code>AKP</code>, the <code>pub</code> member is
 the base64url encoding of the raw FIPS 204 public key, and the JWK
 <code>alg</code> member is REQUIRED and identifies the parameter set.  A private
 AKP JWK carries the 32-byte seed in <code>priv</code>; <code>priv</code> MUST NOT appear in
@@ -2418,10 +2429,10 @@ a public JWK or JWKS.  The RFC 7638 JWK thumbprint for an AKP key uses
 the required members <code>alg</code>, <code>kty</code>, and <code>pub</code> in lexicographic order,
 as specified in <span>[<a href="#RFC9964" class="cite xref">RFC9964</a>]</span>.  X.509 ML-DSA keys are carried as raw
 public keys in SubjectPublicKeyInfo with the OIDs of <span>[<a href="#RFC9881" class="cite xref">RFC9881</a>]</span> and
-absent AlgorithmIdentifier parameters.<a href="#section-4.5-5" class="pilcrow">¶</a></p>
-<p id="section-4.5-6">The <code>kid</code> value is used only to select a candidate verification key
+absent AlgorithmIdentifier parameters.<a href="#section-4.5-6" class="pilcrow">¶</a></p>
+<p id="section-4.5-7">The <code>kid</code> value is used only to select a candidate verification key
 from a trusted and appropriately scoped key set.  A <code>kid</code> value MUST
-NOT by itself establish trust.<a href="#section-4.5-6" class="pilcrow">¶</a></p>
+NOT by itself establish trust.<a href="#section-4.5-7" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -4406,6 +4417,37 @@ not take the place of a WPT.  A deployment that uses the WIMSE WIT
 workload identity and proof layers; AIC-JWT remains the authorization
 carrier and, where it gates WIT-SVID issuance, is evaluated before
 issuance.<a href="#section-16-5" class="pilcrow">¶</a></p>
+<div id="per-call-and-transaction-binding">
+<section id="section-16.1">
+        <h3 id="name-per-call-and-transaction-bi">
+<a href="#section-16.1" class="section-number selfRef">16.1. </a><a href="#name-per-call-and-transaction-bi" class="section-name selfRef">Per-call and transaction binding</a>
+        </h3>
+<p id="section-16.1-1">AIC-JWT is a credential representation, not a transaction token or a
+per-request authorization receipt.  For per-tool-call or transaction-level
+authorization, deployments SHOULD:<a href="#section-16.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-16.1-2.1">
+            <p id="section-16.1-2.1.1">re-evaluate the required capability and its parameters for each request
+(for example with CLC) and combine the result with the session token rather
+than treating the token's capability list as pre-approved for every call;<a href="#section-16.1-2.1.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-16.1-2.2">
+            <p id="section-16.1-2.2.1">bind the concrete request to the token with DPoP proof (<code>ath</code>) and/or a
+WIMSE WPT <span>[<a href="#WPT" class="cite xref">WPT</a>]</span> or an OAuth transaction token carrying a request digest;<a href="#section-16.1-2.2.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-16.1-2.3">
+            <p id="section-16.1-2.3.1">produce a per-call audit or evidence receipt recording the evaluated
+operation, parameters, decision, and token/credential digest; and<a href="#section-16.1-2.3.1" class="pilcrow">¶</a></p>
+</li>
+          <li class="normal" id="section-16.1-2.4">
+            <p id="section-16.1-2.4.1">reject any request whose operation or parameters fall outside the
+token's capability container or the deployment's transaction binding.<a href="#section-16.1-2.4.1" class="pilcrow">¶</a></p>
+</li>
+        </ul>
+<p id="section-16.1-3">These mechanisms compose with AIC-JWT; they do not change its claims or
+extend the protection of an unbound bearer token.<a href="#section-16.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
 </section>
 </div>
 <div id="intellectual-property">
@@ -4531,6 +4573,11 @@ scope, and fail-closed status-check wording.<a href="#section-20-2.5.1" class="p
           <p id="section-20-2.6.1">Refreshed Implementation Status (2026-12-23): Go + CIRCL ML-DSA/AKP,
 Java/.NET SDK ports (including Composite X.509), cross-language vectors,
 and test results.<a href="#section-20-2.6.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-20-2.7">
+          <p id="section-20-2.7.1">Added the explicit PQC deployment policy (aligned with NIST IR 8547) and
+an informative per-call/transaction binding and WIT/WPT composition
+subsection.<a href="#section-20-2.7.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <p id="section-20-3">draft-wei-aic-jwt-02 (2026-10-02):<a href="#section-20-3" class="pilcrow">¶</a></p>
@@ -4807,6 +4854,10 @@ the SPIFFE-aligned algorithm allowlist and <code>typ</code> projection rules).<a
 <dt id="JOSE-COMPOSITE">[JOSE-COMPOSITE]</dt>
         <dd>
 <span class="refAuthor">Prabel, L.</span>, <span class="refAuthor">Sun, S.</span>, <span class="refAuthor">Gray, J.</span>, and <span class="refAuthor">T. Reddy</span>, <span class="refTitle">"PQ/T Hybrid Composite Signatures for JOSE and COSE"</span>, <time datetime="2026-11" class="refDate">November 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/">https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="NIST-IR-8547">[NIST-IR-8547]</dt>
+        <dd>
+<span class="refAuthor">NIST</span>, <span class="refTitle">"Transition to Post-Quantum Cryptography Standards"</span>, <time datetime="2026-10" class="refDate">October 2026</time>, <span>&lt;<a href="https://csrc.nist.gov/pubs/ir/8547/final">https://csrc.nist.gov/pubs/ir/8547/final</a>&gt;</span>. </dd>
 <dd class="break"></dd>
 <dt id="WIT">[WIT]</dt>
         <dd>

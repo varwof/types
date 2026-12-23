@@ -58,6 +58,10 @@ type VerifyOptions struct {
 	RejectDepthGT1       bool
 	RequireJtiNonceMatch bool
 	PA                   *PAClaims // optional PrincipalAuthorization material
+	// RequirePQC rejects classical-only signatures when the deployment policy
+	// requires pure ML-DSA (downgrade protection).  Both the outer AIC-JWT and
+	// the inner DA JWT must use ML-DSA when set.
+	RequirePQC bool
 }
 
 // Decision is the outcome of the validation pipeline.
@@ -104,6 +108,9 @@ func Validate(token string, opts VerifyOptions) (*Decision, error) {
 	// ---- Step 2: header checks --------------------------------------
 	if err := CheckHeader(hdr, TypOuter); err != nil {
 		return nil, fmt.Errorf("step2: %w", err)
+	}
+	if opts.RequirePQC && !isMLDSAJwsAlg(hdr.Alg) {
+		return nil, fmt.Errorf("step2: deployment policy requires ML-DSA; outer alg %q rejected", hdr.Alg)
 	}
 	issuerKey, ok := opts.IssuerKeys[hdr.Kid]
 	if !ok {
@@ -241,6 +248,15 @@ func Validate(token string, opts VerifyOptions) (*Decision, error) {
 // CheckHeader validates a JOSE header against the expected typ,
 // the algorithm allowlist and the kid requirement (draft Section 11,
 // step 2).
+func isMLDSAJwsAlg(alg string) bool {
+	switch alg {
+	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
+		return true
+	default:
+		return false
+	}
+}
+
 func CheckHeader(h Header, expectedTyp string) error {
 	if h.Typ != expectedTyp {
 		return fmt.Errorf("unexpected typ %q (expected %q)", h.Typ, expectedTyp)
@@ -470,6 +486,9 @@ func ValidateDA(daToken string, opts VerifyOptions) (*DAClaims, error) {
 	}
 	if err := CheckHeader(hdr, TypDA); err != nil {
 		return nil, err
+	}
+	if opts.RequirePQC && !isMLDSAJwsAlg(hdr.Alg) {
+		return nil, fmt.Errorf("DA deployment policy requires ML-DSA; alg %q rejected", hdr.Alg)
 	}
 	var da DAClaims
 	if err := json.Unmarshal(pb, &da); err != nil {

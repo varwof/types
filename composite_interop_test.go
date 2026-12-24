@@ -22,7 +22,7 @@ type compositeInteropVector struct {
 }
 
 type compositeInteropDoc struct {
-	MessageB64 string                  `json:"message_b64"`
+	MessageB64 string                   `json:"message_b64"`
 	Vectors    []compositeInteropVector `json:"vectors"`
 }
 

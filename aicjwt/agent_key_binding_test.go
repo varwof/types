@@ -144,4 +144,16 @@ func TestDAVersion3AgentKeyBinding(t *testing.T) {
 		_, err := Validate(tok, defaultOpts(env))
 		requireErrContains(t, err, "without the presenter key")
 	})
+
+	t.Run("unconstrained_bearer_does_not_waive_ver3_presenter_key", func(t *testing.T) {
+		daTok, da := buildDA(t, env, ModeAuthorized, caps, func(d *DAClaims) {
+			d.Ver = 3
+			d.AgentKeyBinding = bindingOf(t, env.agentKey)
+		})
+		tok, _ := buildOuter(t, env, daTok, da, ModeAuthorized, caps, nil)
+		opts := defaultOpts(env)
+		opts.AllowUnconstrainedBearer = true
+		_, err := Validate(tok, opts)
+		requireErrContains(t, err, "without the presenter key")
+	})
 }

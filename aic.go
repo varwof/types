@@ -223,18 +223,18 @@ func MakeAgentKeyBinding(algo asn1.ObjectIdentifier, spkiDER []byte) (AgentKeyBi
 
 // ValidateAgentKeyBinding validates the agent SPKI keyhash.  In this revision
 // the AIC extension does not carry the agentKeyBinding hash algorithm
-// separately from the signed TBS, so only SHA-256 is permitted and keyHash
-// must be exactly 32 octets.  Other algorithms/SHA-1 fail closed.
+// separately from the signed TBS, so version 2 must encode SHA-256 explicitly,
+// and keyHash must be exactly 32 octets.  Omitted or other algorithms fail
+// closed.
 func ValidateAgentKeyBinding(b AgentKeyBinding) error {
 	if len(b.KeyHash) == 0 {
 		return fmt.Errorf("agent_key_binding: keyHash required for DA version 2")
 	}
-	algo := b.HashAlgoOID()
-	if len(algo) == 0 {
-		algo = OIDSHA256
+	if len(b.HashAlgo.Algorithm) == 0 {
+		return fmt.Errorf("agent_key_binding: hashAlgo required and must be SHA-256")
 	}
-	if !algo.Equal(OIDSHA256) {
-		return fmt.Errorf("agent_key_binding: hashAlgo %v: this revision permits SHA-256 only", algo)
+	if !b.HashAlgo.Algorithm.Equal(OIDSHA256) {
+		return fmt.Errorf("agent_key_binding: hashAlgo %v: this revision permits SHA-256 only", b.HashAlgo.Algorithm)
 	}
 	if len(b.KeyHash) != 32 {
 		return fmt.Errorf("agent_key_binding: keyHash length %d: must be 32 (SHA-256)", len(b.KeyHash))

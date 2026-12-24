@@ -207,7 +207,7 @@ func TestValidateAgentKeyBinding(t *testing.T) {
 		ok   bool
 	}{
 		{"sha256-32-len", pki.AgentKeyBinding{KeyHash: sum[:], HashAlgo: pki.AlgorithmIdentifier{Algorithm: pki.OIDSHA256}}, true},
-		{"default-sha256-32-len", pki.AgentKeyBinding{KeyHash: sum[:]}, true},
+		{"omitted-hashalgo-rejected", pki.AgentKeyBinding{KeyHash: sum[:]}, false},
 		{"sha384-48-len-rejected", pki.AgentKeyBinding{KeyHash: sha384Sum, HashAlgo: pki.AlgorithmIdentifier{Algorithm: pki.OIDSHA384}}, false},
 		{"empty-keyhash", pki.AgentKeyBinding{}, false},
 		// A v2 binding with the wrong output length for the declared hashAlgo.

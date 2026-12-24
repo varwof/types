@@ -21,7 +21,7 @@ var HashAlgoOIDs = map[string]asn1.ObjectIdentifier{
 }
 
 // HashOutputLen returns the output byte length for each hash algorithm OID (spec P1-A-12).
-// Supports SHA-2/SHA-3 (stdlib implementation); BLAKE2/BLAKE3 only register known OID-to-length mappings per zero external dependency policy
+// Supports SHA-2/SHA-3 (stdlib implementation); BLAKE2/BLAKE3 only register known OID-to-length mappings
 // (consistent with keyHash OCTET STRING SIZE(1..64) semantics); actual computation requires
 // the corresponding dependencies on the gateway/core side.
 var HashOutputLen = map[string]int{
@@ -102,9 +102,14 @@ func KeyHashFromSPKI(algo asn1.ObjectIdentifier, spkiDER []byte) ([]byte, error)
 }
 
 // KeyHashFromCertSPKI computes keyHash from a certificate's public key using the algorithm OID.
+// It hashes RawSubjectPublicKeyInfo directly when present so PQC certificates
+// (whose keys Go x509 does not know how to marshal) use the exact SPKI DER.
 func KeyHashFromCertSPKI(algo asn1.ObjectIdentifier, cert *x509.Certificate) ([]byte, error) {
 	if cert == nil {
 		return nil, fmt.Errorf("keyhash: nil certificate")
+	}
+	if len(cert.RawSubjectPublicKeyInfo) > 0 {
+		return KeyHashFromSPKI(algo, cert.RawSubjectPublicKeyInfo)
 	}
 	pubBytes, err := x509.MarshalPKIXPublicKey(cert.PublicKey)
 	if err != nil {

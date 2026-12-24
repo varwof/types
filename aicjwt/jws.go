@@ -17,6 +17,8 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+
+	pki "github.com/varwof/types"
 )
 
 // AllowedAlgs is the full JOSE algorithm allowlist from draft Section
@@ -24,26 +26,34 @@ import (
 // conforming implementation MAY reject them, and this reference
 // implementation does.
 var AllowedAlgs = map[string]bool{
-	"ES256": true,
-	"ES384": true,
-	"ES512": true,
-	"RS256": true,
-	"RS384": true,
-	"RS512": true,
-	"PS256": true,
-	"PS384": true,
-	"PS512": true,
-	"EdDSA": true,
+	"ES256":     true,
+	"ES384":     true,
+	"ES512":     true,
+	"RS256":     true,
+	"RS384":     true,
+	"RS512":     true,
+	"PS256":     true,
+	"PS384":     true,
+	"PS512":     true,
+	"EdDSA":     true,
+	"Ed25519":   true,
+	"ML-DSA-44": true,
+	"ML-DSA-65": true,
+	"ML-DSA-87": true,
 }
 
 // ImplementedAlgs are the algorithms actually implemented here.
 var ImplementedAlgs = map[string]bool{
-	"ES256": true,
-	"RS256": true,
-	"PS256": true,
-	"PS384": true,
-	"PS512": true,
-	"EdDSA": true,
+	"ES256":     true,
+	"RS256":     true,
+	"PS256":     true,
+	"PS384":     true,
+	"PS512":     true,
+	"EdDSA":     true,
+	"Ed25519":   true,
+	"ML-DSA-44": true,
+	"ML-DSA-65": true,
+	"ML-DSA-87": true,
 }
 
 var errMalformedJWS = errors.New("malformed JWS compact serialization")
@@ -119,12 +129,14 @@ func signBytes(alg string, input []byte, key crypto.Signer) ([]byte, error) {
 		return signRSAPSS(input, key, crypto.SHA384)
 	case "PS512":
 		return signRSAPSS(input, key, crypto.SHA512)
-	case "EdDSA":
+	case "EdDSA", "Ed25519":
 		priv, ok := key.(ed25519.PrivateKey)
 		if !ok {
-			return nil, fmt.Errorf("EdDSA requires ed25519.PrivateKey, got %T", key)
+			return nil, fmt.Errorf("%s requires ed25519.PrivateKey, got %T", alg, key)
 		}
 		return ed25519.Sign(priv, input), nil
+	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
+		return pki.MLDSASign(alg, key, input)
 	}
 	return nil, fmt.Errorf("algorithm %q not supported", alg)
 }
@@ -196,15 +208,17 @@ func verifyBytes(alg string, input, sig []byte, pub crypto.PublicKey) error {
 		return verifyRSAPSS(input, sig, pub, crypto.SHA384)
 	case "PS512":
 		return verifyRSAPSS(input, sig, pub, crypto.SHA512)
-	case "EdDSA":
+	case "EdDSA", "Ed25519":
 		pk, ok := pub.(ed25519.PublicKey)
 		if !ok {
-			return fmt.Errorf("EdDSA requires ed25519.PublicKey, got %T", pub)
+			return fmt.Errorf("%s requires ed25519.PublicKey, got %T", alg, pub)
 		}
 		if !ed25519.Verify(pk, input, sig) {
-			return errors.New("EdDSA signature verification failed")
+			return errors.New("Ed25519 signature verification failed")
 		}
 		return nil
+	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
+		return pki.MLDSAVerify(alg, pub, input, sig)
 	}
 	return fmt.Errorf("algorithm %q not supported", alg)
 }

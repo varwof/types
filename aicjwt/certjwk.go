@@ -14,6 +14,7 @@ package aicjwt
 // key can be traced to the exact certificate the X.509 chain is rooted at.
 
 import (
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -23,7 +24,28 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+
+	pki "github.com/varwof/types"
 )
+
+// certPublicKey returns the certificate public key.  Go's crypto/x509 does
+// not yet parse ML-DSA SubjectPublicKeyInfo, so fall back to the raw SPKI
+// for the ML-DSA OIDs defined by RFC 9881.
+func certPublicKey(cert *x509.Certificate) (crypto.PublicKey, error) {
+	if cert == nil {
+		return nil, fmt.Errorf("cert = nil")
+	}
+	if cert.PublicKey != nil {
+		return cert.PublicKey, nil
+	}
+	if len(cert.RawSubjectPublicKeyInfo) == 0 {
+		return nil, fmt.Errorf("cert has no public key or SPKI")
+	}
+	if pub, err := pki.ParseMLDSAPublicKeySPKI(cert.RawSubjectPublicKeyInfo); err == nil {
+		return pub, nil
+	}
+	return pki.ParseCompositeMLDSAPublicKeySPKI(cert.RawSubjectPublicKeyInfo)
+}
 
 // CertToJWK converts an X.509 certificate into a JWK carrying the CF identity
 // binding: kid = SPKI hash, x5c = the certificate, x5t = SHA-256 thumbprint.
@@ -31,12 +53,41 @@ func CertToJWK(cert *x509.Certificate) (JWK, error) {
 	if cert == nil {
 		return JWK{}, fmt.Errorf("cert = nil for CertToJWK")
 	}
-	if cert.PublicKey == nil {
+	var base JWK
+	if cert.PublicKey != nil {
+		j, err := PublicKeyToJWK(cert.PublicKey)
+		if err == nil {
+			base = j
+		} else if len(cert.RawSubjectPublicKeyInfo) > 0 {
+			pub, perr := pki.ParseMLDSAPublicKeySPKI(cert.RawSubjectPublicKeyInfo)
+			if perr != nil {
+				pub, perr = pki.ParseCompositeMLDSAPublicKeySPKI(cert.RawSubjectPublicKeyInfo)
+			}
+			if perr != nil {
+				return JWK{}, fmt.Errorf("PublicKeyToJWK: %w", err)
+			}
+			base, err = PublicKeyToJWK(pub)
+			if err != nil {
+				return JWK{}, fmt.Errorf("PublicKeyToJWK: %w", err)
+			}
+		} else {
+			return JWK{}, fmt.Errorf("PublicKeyToJWK: %w", err)
+		}
+	} else if len(cert.RawSubjectPublicKeyInfo) > 0 {
+		pub, err := pki.ParseMLDSAPublicKeySPKI(cert.RawSubjectPublicKeyInfo)
+		if err != nil {
+			pub, err = pki.ParseCompositeMLDSAPublicKeySPKI(cert.RawSubjectPublicKeyInfo)
+		}
+		if err != nil {
+			return JWK{}, fmt.Errorf("cert public key: %w", err)
+		}
+		var jerr error
+		base, jerr = PublicKeyToJWK(pub)
+		if jerr != nil {
+			return JWK{}, fmt.Errorf("PublicKeyToJWK: %w", jerr)
+		}
+	} else {
 		return JWK{}, fmt.Errorf("cert public key is nil")
-	}
-	base, err := PublicKeyToJWK(cert.PublicKey)
-	if err != nil {
-		return JWK{}, fmt.Errorf("PublicKeyToJWK: %w", err)
 	}
 	kid, err := SPKIHash(cert, "sha-256")
 	if err != nil {
@@ -116,6 +167,23 @@ func AlgForPublicKey(pub any) (string, error) {
 	case ed25519.PublicKey:
 		return "EdDSA", nil
 	default:
+		if name, _, err := pki.MLDSAPublicKeyInfo(pub); err == nil {
+			return name, nil
+		}
 		return "", fmt.Errorf("unsupported public key type %T", pub)
 	}
+}
+
+// AlgForSPKI derives the JOSE algorithm implied by a DER
+// SubjectPublicKeyInfo.  It supports ML-DSA keys that Go's x509 does not
+// expose, as well as classical keys.
+func AlgForSPKI(spkiDER []byte) (string, error) {
+	if pub, err := pki.ParseMLDSAPublicKeySPKI(spkiDER); err == nil {
+		return AlgForPublicKey(pub)
+	}
+	pub, err := x509.ParsePKIXPublicKey(spkiDER)
+	if err != nil {
+		return "", err
+	}
+	return AlgForPublicKey(pub)
 }

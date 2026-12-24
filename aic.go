@@ -36,11 +36,17 @@ const (
 	MaxRequestedLifetime = 86400
 	// MinRequestedLifetime is the recommended lower limit for requestedLifetime (seconds, 3600 = 1h).
 	MinRequestedLifetime = 3600
-	// MaxRecommendedCertDERSize is the recommended upper limit for AIC certificate DER size (12KB).
+	// MaxRecommendedCertDERSize is the recommended upper limit for classical AIC certificate DER size (12KB).
 	// Exceeding this value is recommended to split the envelope; 16KB is the hard reject limit in production code (see varwof-core sign.go).
 	MaxRecommendedCertDERSize = 12 * 1024
-	// MaxHardCertDERSize is the hard reject limit for AIC certificate DER size (16KB).
+	// MaxHardCertDERSize is the hard reject limit for classical AIC certificate DER size (16KB).
 	MaxHardCertDERSize = 16 * 1024
+	// MaxRecommendedPQCCertDERSize is the recommended upper limit for AIC
+	// certificates carrying ML-DSA or Composite ML-DSA signatures (16KB).
+	MaxRecommendedPQCCertDERSize = 16 * 1024
+	// MaxHardPQCCertDERSize is the maximum size implementations MAY accept
+	// for AIC certificates carrying ML-DSA or Composite ML-DSA signatures (32KB).
+	MaxHardPQCCertDERSize = 32 * 1024
 	// MaxConcurrentMin is the minimum value for the max-concurrent constraint max parameter (spec P1-A-29).
 	MaxConcurrentMin = 1
 	// MaxConcurrentMax is the maximum value for the max-concurrent constraint max parameter (spec P1-A-29).
@@ -215,9 +221,10 @@ func MakeAgentKeyBinding(algo asn1.ObjectIdentifier, spkiDER []byte) (AgentKeyBi
 	}, nil
 }
 
-// ValidateAgentKeyBinding validates the agent SPKI keyhash: length 1..64,
-// matching the declared hashAlgo's output length, and a hashAlgo from the same
-// supported set as PrincipalUid.keyHash.
+// ValidateAgentKeyBinding validates the agent SPKI keyhash.  In this revision
+// the AIC extension does not carry the agentKeyBinding hash algorithm
+// separately from the signed TBS, so only SHA-256 is permitted and keyHash
+// must be exactly 32 octets.  Other algorithms/SHA-1 fail closed.
 func ValidateAgentKeyBinding(b AgentKeyBinding) error {
 	if len(b.KeyHash) == 0 {
 		return fmt.Errorf("agent_key_binding: keyHash required for DA version 2")
@@ -226,19 +233,11 @@ func ValidateAgentKeyBinding(b AgentKeyBinding) error {
 	if len(algo) == 0 {
 		algo = OIDSHA256
 	}
-	name := HashOIDName(algo)
-	if name == "" {
-		return fmt.Errorf("agent_key_binding: hashAlgo %v: unsupported keyHash algorithm", algo)
+	if !algo.Equal(OIDSHA256) {
+		return fmt.Errorf("agent_key_binding: hashAlgo %v: this revision permits SHA-256 only", algo)
 	}
-	want, ok := HashOutputLen[name]
-	if !ok {
-		return fmt.Errorf("agent_key_binding: hashAlgo %v: no output length mapping (requires external dependency)", algo)
-	}
-	if len(b.KeyHash) > 64 {
-		return fmt.Errorf("agent_key_binding: keyHash length %d: must be 1-64", len(b.KeyHash))
-	}
-	if len(b.KeyHash) != want {
-		return fmt.Errorf("agent_key_binding: keyHash length %d: must be %d (%s)", len(b.KeyHash), want, name)
+	if len(b.KeyHash) != 32 {
+		return fmt.Errorf("agent_key_binding: keyHash length %d: must be 32 (SHA-256)", len(b.KeyHash))
 	}
 	return nil
 }
@@ -432,6 +431,14 @@ func ValidateAIC(aic *AIC) error {
 	if aic == nil {
 		return nil
 	}
+	// Validate ML-DSA / Composite ML-DSA AlgorithmIdentifier parameters when
+	// a post-quantum signature OID is used.
+	if err := ValidateMLDSASignatureAlgorithm(aic.DelegationAuthorization.SignatureAlgorithm); err != nil {
+		return err
+	}
+	if err := ValidateCompositeMLDSASignatureAlgorithm(aic.DelegationAuthorization.SignatureAlgorithm); err != nil {
+		return err
+	}
 	// AIC.Version shares the same version axis as the DA TBS version (v2 = DA v2
 	// with an agent key binding). Accept {1, 2}; 0/omitted is treated as 1 (legacy).
 	version := aic.Version
@@ -543,14 +550,56 @@ func ValidateAIC(aic *AIC) error {
 			}
 		}
 	}
+	if err := ValidateDelegationDepthControl(aic); err != nil {
+		return err
+	}
 	return nil
 }
 
-// ValidatePrincipalUidKeyHash validates the keyHash length against the declared hashAlgo.
-// Per v1.7.1 the spec supports hash algorithms with output length <= 64 bytes
-// (keyHash OCTET STRING SIZE(1..64)). SHA-2/SHA-3 family implemented by stdlib + SM3
-// built-in pure Go implementation (C1) with length validation; BLAKE2/BLAKE3 and other
-// algorithms requiring external dependencies return explicit errors (never silently fallback to SHA-256).
+// DelegationDepthControl is the value of the AIC extension OID
+// 1.3.6.1.4.1.66257.1.1.4 (spec DelegationDepthControl).
+type DelegationDepthControl struct {
+	ChainDepth int
+	MaxDepth   int
+}
+
+// ValidateDelegationDepthControl enforces the AIC -03 single-level profile:
+// when DelegationDepthControl is present, chainDepth MUST be 0, must not
+// exceed maxDepth, and all values must be in 0..255.  chainDepth > 0 is
+// rejected fail-closed.
+func ValidateDelegationDepthControl(aic *AIC) error {
+	if aic == nil {
+		return nil
+	}
+	for i, ext := range aic.Extensions {
+		if !ext.ExtnID.Equal(OIDDelegationDepthControl) {
+			continue
+		}
+		var ddc DelegationDepthControl
+		rest, err := asn1.Unmarshal(ext.ExtnValue, &ddc)
+		if err != nil {
+			return fmt.Errorf("aic: extensions[%d] DelegationDepthControl: %w", i, err)
+		}
+		if len(rest) != 0 {
+			return fmt.Errorf("aic: extensions[%d] DelegationDepthControl: trailing data", i)
+		}
+		if ddc.ChainDepth < 0 || ddc.ChainDepth > 255 || ddc.MaxDepth < 0 || ddc.MaxDepth > 255 {
+			return fmt.Errorf("aic: DelegationDepthControl chainDepth/maxDepth out of range")
+		}
+		if ddc.ChainDepth != 0 {
+			return fmt.Errorf("aic: DelegationDepthControl chainDepth %d not supported: this revision defines single-level delegation only", ddc.ChainDepth)
+		}
+		if ddc.ChainDepth > ddc.MaxDepth {
+			return fmt.Errorf("aic: DelegationDepthControl chainDepth %d exceeds maxDepth %d", ddc.ChainDepth, ddc.MaxDepth)
+		}
+	}
+	return nil
+}
+
+// ValidatePrincipalUidKeyHash validates the keyHash length against the declared
+// hashAlgo.  The supported set is SHA-2/SHA-3 with output length <= 64 bytes
+// (keyHash OCTET STRING SIZE(1..64)).  Unknown or unsupported algorithms return
+// explicit errors and never silently fall back to SHA-256.
 func ValidatePrincipalUidKeyHash(pu PrincipalUid) error {
 	if len(pu.KeyHash) == 0 {
 		return fmt.Errorf("aic: principalUid.keyHash: required")
@@ -590,6 +639,7 @@ func isKnownExtension(oid asn1.ObjectIdentifier) bool {
 	known := []asn1.ObjectIdentifier{
 		{1, 3, 6, 1, 4, 1, 66257, 1, 2}, // PrincipalAuthorization
 		{1, 3, 6, 1, 4, 1, 66257, 3, 1}, // MarketAccessId
+		OIDDelegationDepthControl,       // DelegationDepthControl (AIC extensions slot)
 	}
 	for _, k := range known {
 		if oid.Equal(k) {
@@ -686,6 +736,41 @@ func ExtractSPIFFEIDFromCert(cert *x509.Certificate) string {
 		}
 	}
 	return ""
+}
+
+// ValidateSPIFFEAgentIDMapping enforces the AIC -03 SPIFFE identifier mapping:
+// when a certificate carries a SPIFFE ID, AIC.agentId is the final path
+// segment of that ID.  The legacy full-URI form in agentId is accepted only
+// when it exactly equals the SAN URI.  Any other mismatch fails closed.
+func ValidateSPIFFEAgentIDMapping(spiffeID, agentID string) error {
+	if spiffeID == "" {
+		return nil
+	}
+	if agentID == "" {
+		return fmt.Errorf("spiffe: AIC.agentId is required when a SPIFFE SAN is present")
+	}
+	if agentID == spiffeID {
+		// Backward compatibility for certificates issued by earlier revisions
+		// that stored the full URI in agentId; the verifier has checked that
+		// the full SAN URI equals agentId.
+		return nil
+	}
+	u, err := url.Parse(spiffeID)
+	if err != nil || u.Scheme != SPIFFEScheme || u.Host == "" {
+		return fmt.Errorf("spiffe: malformed SPIFFE ID %q", spiffeID)
+	}
+	if u.Path == "" || u.Path == "/" || strings.HasSuffix(u.Path, "/") {
+		return fmt.Errorf("spiffe: SPIFFE ID %q has no final path segment", spiffeID)
+	}
+	segments := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if len(segments) == 0 || segments[len(segments)-1] == "" {
+		return fmt.Errorf("spiffe: SPIFFE ID %q has no final path segment", spiffeID)
+	}
+	want := segments[len(segments)-1]
+	if agentID != want {
+		return fmt.Errorf("spiffe: AIC.agentId %q does not match SAN SPIFFE ID %q (want %q)", agentID, spiffeID, want)
+	}
+	return nil
 }
 
 // IsSPIFFEAgentID returns true if the agentId is in SPIFFE format.

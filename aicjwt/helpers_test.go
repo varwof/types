@@ -207,6 +207,9 @@ func defaultOpts(env *testEnv) VerifyOptions {
 		NonceStore:        NewMemNonceStore(),
 		RejectDepthGT1:    true,
 		PA:                env.pa,
+		// Test fixtures exercise the unconstrained bearer path explicitly;
+		// production callers must opt in the same way or supply PresenterKey.
+		AllowUnconstrainedBearer: true,
 	}
 }
 

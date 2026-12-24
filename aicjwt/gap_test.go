@@ -136,7 +136,7 @@ func TestCheckTimeNbfAndExpired(t *testing.T) {
 
 func TestCheckDepth(t *testing.T) {
 	opts := VerifyOptions{RejectDepthGT1: true}
-	a := &AICClaims{ChainDepth: 1, MaxDepth: 1}
+	a := &AICClaims{ChainDepth: 0, MaxDepth: 0}
 	if err := checkDepth(a, opts); err != nil {
 		t.Fatalf("baseline rejected: %v", err)
 	}
@@ -144,6 +144,7 @@ func TestCheckDepth(t *testing.T) {
 	cases := map[string]func(*AICClaims){
 		"chain negative":    func(x *AICClaims) { x.ChainDepth = -1 },
 		"chain too big":     func(x *AICClaims) { x.ChainDepth = 256 },
+		"chain non-zero":    func(x *AICClaims) { x.ChainDepth = 1; x.MaxDepth = 1 },
 		"max negative":      func(x *AICClaims) { x.MaxDepth = -1 },
 		"max too big":       func(x *AICClaims) { x.MaxDepth = 256 },
 		"chain exceeds max": func(x *AICClaims) { x.ChainDepth = 2; x.MaxDepth = 1 },
@@ -159,11 +160,11 @@ func TestCheckDepth(t *testing.T) {
 		})
 	}
 
-	t.Run("reject depth gt 1 off", func(t *testing.T) {
+	t.Run("single-level only even without legacy option", func(t *testing.T) {
 		opts.RejectDepthGT1 = false
 		x := &AICClaims{ChainDepth: 3, MaxDepth: 3}
-		if err := checkDepth(x, opts); err != nil {
-			t.Fatalf("deep chain allowed when RejectDepthGT1=false: %v", err)
+		if err := checkDepth(x, opts); err == nil {
+			t.Fatal("multi-level chain must be rejected fail-closed")
 		}
 	})
 }
@@ -402,7 +403,7 @@ func TestHashBytesAlgos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, alg := range []string{"sha-256", "sha-384", "sha-512"} {
+	for _, alg := range []string{"sha-256", "sha-384", "sha-512", "sha3-256", "sha3-384", "sha3-512"} {
 		if _, err := hashBytes(der, alg); err != nil {
 			t.Fatalf("%s failed: %v", alg, err)
 		}
@@ -831,4 +832,24 @@ func TestCheckPAVariants(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	})
+}
+
+func TestPoPFailClosedByDefault(t *testing.T) {
+	env := newTestEnv(t)
+	caps := []Capability{{Scheme: "database", ID: "query:SELECT"}}
+	tok, _ := buildOuter(t, env, "", nil, ModeAuthorized, caps, nil)
+	opts := defaultOpts(env)
+	opts.AllowUnconstrainedBearer = false
+	_, err := Validate(tok, opts)
+	requireErrContains(t, err, "proof-of-possession required")
+
+	opts.AllowUnconstrainedBearer = true
+	if _, err := Validate(tok, opts); err != nil {
+		t.Fatalf("explicit bearer mode should pass: %v", err)
+	}
+	opts.AllowUnconstrainedBearer = false
+	opts.PresenterKey = &env.agentKey.PublicKey
+	if _, err := Validate(tok, opts); err != nil {
+		t.Fatalf("presenter key proof should pass: %v", err)
+	}
 }

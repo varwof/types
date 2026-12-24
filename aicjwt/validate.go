@@ -42,22 +42,27 @@ type NonceStore interface {
 
 // VerifyOptions configures the validation pipeline.
 type VerifyOptions struct {
-	Now                  time.Time
-	ExpectedIssuer       string
-	ExpectedAudience     []string
-	IssuerKeys           map[string]crypto.PublicKey // kid -> issuer public key
-	PrincipalMaterial    *PrincipalKeyMaterial       // optional credential bundle
-	PrincipalJWKS        map[string]crypto.PublicKey // kid -> principal public key (online)
-	PresenterKey         crypto.PublicKey            // optional, for cnf proof-of-possession
-	RequestCapability    *Capability                 // capability required by the current request
-	RequestContext       RequestContext
-	ConstraintStrict     bool
-	CapabilityPlugins    map[string]CapabilityPlugin
-	StatusChecker        StatusChecker
-	NonceStore           NonceStore
-	RejectDepthGT1       bool
-	RequireJtiNonceMatch bool
-	PA                   *PAClaims // optional PrincipalAuthorization material
+	Now               time.Time
+	ExpectedIssuer    string
+	ExpectedAudience  []string
+	IssuerKeys        map[string]crypto.PublicKey // kid -> issuer public key
+	PrincipalMaterial *PrincipalKeyMaterial       // optional credential bundle
+	PrincipalJWKS     map[string]crypto.PublicKey // kid -> principal public key (online)
+	PresenterKey      crypto.PublicKey            // for cnf proof-of-possession (DPoP/mTLS/WPT)
+	// AllowUnconstrainedBearer explicitly opts into accepting a token whose
+	// cnf is not verified by a proof-of-possession mechanism.  It MUST stay
+	// false unless the deployment intentionally chooses unconstrained bearer
+	// mode; omitting PresenterKey alone is not enough.
+	AllowUnconstrainedBearer bool
+	RequestCapability        *Capability // capability required by the current request
+	RequestContext           RequestContext
+	ConstraintStrict         bool
+	CapabilityPlugins        map[string]CapabilityPlugin
+	StatusChecker            StatusChecker
+	NonceStore               NonceStore
+	RejectDepthGT1           bool
+	RequireJtiNonceMatch     bool
+	PA                       *PAClaims // optional PrincipalAuthorization material
 	// RequirePQC rejects classical-only signatures when the deployment policy
 	// requires pure ML-DSA (downgrade protection).  Both the outer AIC-JWT and
 	// the inner DA JWT must use ML-DSA when set.
@@ -224,6 +229,8 @@ func Validate(token string, opts VerifyOptions) (*Decision, error) {
 		if thumb != outer.Cnf.Jkt {
 			return nil, fmt.Errorf("cnf: presenter key does not match token cnf.jkt (token theft)")
 		}
+	} else if !opts.AllowUnconstrainedBearer {
+		return nil, fmt.Errorf("cnf proof-of-possession required: no presenter key/proof supplied (set AllowUnconstrainedBearer only for explicitly configured unconstrained bearer mode)")
 	}
 
 	// ---- Decision ----------------------------------------------------
@@ -310,11 +317,10 @@ func checkOuterRequired(o *OuterClaims) error {
 	if p.Realm == "" || len(p.Realm) > 128 || p.ID == "" || len(p.ID) > 256 || p.KeyHash == "" {
 		return fmt.Errorf("aic.principal realm/id/key_hash required within size limits")
 	}
-	alg := p.HashAlg
-	if alg == "" {
-		alg = "sha-256"
+	if p.HashAlg == "" {
+		return fmt.Errorf("aic.principal.hash_alg required")
 	}
-	if _, ok := SupportedHashAlgs[alg]; !ok {
+	if _, ok := SupportedHashAlgs[p.HashAlg]; !ok {
 		return fmt.Errorf("unsupported aic.principal.hash_alg %q", p.HashAlg)
 	}
 	if o.Aic.DelegationMode != ModeAuthorized && o.Aic.DelegationMode != ModeRepresentative {
@@ -362,9 +368,8 @@ func checkAgentKeyBinding(b *AgentKeyBinding) error {
 	if b.HashAlg == "" {
 		return fmt.Errorf("DA agent_key_binding.hash_alg required")
 	}
-	size, ok := SupportedHashAlgs[b.HashAlg]
-	if !ok || b.HashAlg == "jkt" {
-		return fmt.Errorf("DA agent_key_binding.hash_alg %q unsupported", b.HashAlg)
+	if b.HashAlg != "sha-256" {
+		return fmt.Errorf("DA agent_key_binding.hash_alg %q unsupported: this revision permits sha-256 only", b.HashAlg)
 	}
 	if b.KeyHash == "" {
 		return fmt.Errorf("DA agent_key_binding.key_hash required")
@@ -373,8 +378,8 @@ func checkAgentKeyBinding(b *AgentKeyBinding) error {
 	if err != nil {
 		return fmt.Errorf("DA agent_key_binding.key_hash: %w", err)
 	}
-	if len(raw) != size {
-		return fmt.Errorf("DA agent_key_binding.key_hash length %d does not match %s output length %d", len(raw), b.HashAlg, size)
+	if len(raw) != 32 {
+		return fmt.Errorf("DA agent_key_binding.key_hash length %d does not match sha-256 output length 32", len(raw))
 	}
 	return nil
 }
@@ -530,10 +535,13 @@ func ValidateDA(daToken string, opts VerifyOptions) (*DAClaims, error) {
 	if err := VerifyCompact(daToken, hdr.Alg, pub); err != nil {
 		return nil, fmt.Errorf("DA signature invalid: %w", err)
 	}
-	alg := da.Principal.HashAlg
-	if alg == "" {
-		alg = "sha-256"
+	if da.Principal.HashAlg == "" {
+		return nil, fmt.Errorf("DA principal.hash_alg required")
 	}
+	if _, ok := SupportedHashAlgs[da.Principal.HashAlg]; !ok {
+		return nil, fmt.Errorf("unsupported DA principal.hash_alg %q", da.Principal.HashAlg)
+	}
+	alg := da.Principal.HashAlg
 	binding, err := KeyHashOf(pub, alg)
 	if err != nil {
 		return nil, err
@@ -690,6 +698,9 @@ func checkDepth(a *AICClaims, opts VerifyOptions) error {
 	}
 	if a.MaxDepth < 0 || a.MaxDepth > 255 {
 		return fmt.Errorf("max_depth out of range")
+	}
+	if a.ChainDepth != 0 {
+		return fmt.Errorf("chain_depth %d not supported: this revision defines single-level delegation only", a.ChainDepth)
 	}
 	if a.ChainDepth > a.MaxDepth {
 		return fmt.Errorf("chain_depth %d exceeds max_depth %d", a.ChainDepth, a.MaxDepth)

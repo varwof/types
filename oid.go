@@ -23,6 +23,29 @@ var (
 	OIDSigRSAWithSHA512    = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 13}
 	OIDSigRSAPSSWithSHA256 = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 1, 10}
 	OIDSigEd25519          = asn1.ObjectIdentifier{1, 3, 101, 112}
+	OIDSigMLDSA44          = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 17}
+	OIDSigMLDSA65          = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 18}
+	OIDSigMLDSA87          = asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 19}
+
+	// ── Composite ML-DSA signature algorithm OIDs (RFC 10073) ──
+	OIDCompMLDSA44RSA2048PSSSHA256           = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 37}
+	OIDCompMLDSA44RSA2048PKCS15SHA256        = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 38}
+	OIDCompMLDSA44Ed25519SHA512              = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 39}
+	OIDCompMLDSA44ECDSAP256SHA256            = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 40}
+	OIDCompMLDSA65RSA3072PSSSHA512           = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 41}
+	OIDCompMLDSA65RSA3072PKCS15SHA512        = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 42}
+	OIDCompMLDSA65RSA4096PSSSHA512           = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 43}
+	OIDCompMLDSA65RSA4096PKCS15SHA512        = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 44}
+	OIDCompMLDSA65ECDSAP256SHA512            = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 45}
+	OIDCompMLDSA65ECDSAP384SHA512            = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 46}
+	OIDCompMLDSA65ECDSABrainpoolP256r1SHA512 = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 47}
+	OIDCompMLDSA65Ed25519SHA512              = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 48}
+	OIDCompMLDSA87ECDSAP384SHA512            = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 49}
+	OIDCompMLDSA87ECDSABrainpoolP384r1SHA512 = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 50}
+	OIDCompMLDSA87Ed448SHAKE256              = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 51}
+	OIDCompMLDSA87RSA3072PSSSHA512           = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 52}
+	OIDCompMLDSA87RSA4096PSSSHA512           = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 53}
+	OIDCompMLDSA87ECDSAP521SHA512            = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 54}
 
 	// ── PrincipalAuthorization ──
 	OIDPrincipalAuthorization = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 66257, 1, 2}

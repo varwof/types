@@ -19,26 +19,32 @@ import (
 // plus the key-set metadata members kid/use/x5c/x5t used to bind a JWK to an
 // X.509 certificate chain (draft Section 5).
 type JWK struct {
-	Kty string   `json:"kty"`
-	Crv string   `json:"crv,omitempty"`
-	X   string   `json:"x,omitempty"`
-	Y   string   `json:"y,omitempty"`
-	N   string   `json:"n,omitempty"`
-	E   string   `json:"e,omitempty"`
-	Kid string   `json:"kid,omitempty"`
-	Use string   `json:"use,omitempty"`
-	X5c []string `json:"x5c,omitempty"`
-	X5t string   `json:"x5t,omitempty"`
+	Kty  string   `json:"kty"`
+	Crv  string   `json:"crv,omitempty"`
+	X    string   `json:"x,omitempty"`
+	Y    string   `json:"y,omitempty"`
+	N    string   `json:"n,omitempty"`
+	E    string   `json:"e,omitempty"`
+	Alg  string   `json:"alg,omitempty"`
+	Pub  string   `json:"pub,omitempty"`
+	Priv string   `json:"priv,omitempty"`
+	Kid  string   `json:"kid,omitempty"`
+	Use  string   `json:"use,omitempty"`
+	X5c  []string `json:"x5c,omitempty"`
+	X5t  string   `json:"x5t,omitempty"`
 }
 
-// SupportedHashAlgs lists the hash_alg values implemented here.
-// sha3-* and sm3 require golang.org/x/crypto and are intentionally not
-// implemented in this stdlib-only reference implementation.
+// SupportedHashAlgs lists the hash_alg values implemented here.  The
+// supported SPKI hash set is SHA-2/SHA-3; jkt denotes the RFC 7638 JWK
+// thumbprint binding method.
 var SupportedHashAlgs = map[string]int{
-	"sha-256": 32,
-	"sha-384": 48,
-	"sha-512": 64,
-	"jkt":     32,
+	"sha-256":  32,
+	"sha-384":  48,
+	"sha-512":  64,
+	"sha3-256": 32,
+	"sha3-384": 48,
+	"sha3-512": 64,
+	"jkt":      32,
 }
 
 // SPKIHash computes hash_alg(SPKI) for an X.509 certificate (draft
@@ -52,17 +58,25 @@ func SPKIHash(cert *x509.Certificate, hashAlg string) (string, error) {
 func SPKIHashPub(pub crypto.PublicKey, hashAlg string) (string, error) {
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
-		return "", err
+		// Go's crypto/x509 does not know PQC keys; encode the RFC 9881 or
+		// RFC 10073 SPKI directly from the component public keys.
+		if mldsaDER, mldsaErr := pki.MarshalMLDSAPublicKeySPKI(pub); mldsaErr == nil {
+			der = mldsaDER
+		} else if compDER, compErr := pki.MarshalCompositeMLDSAPublicKeySPKI(pub); compErr == nil {
+			der = compDER
+		} else {
+			return "", err
+		}
 	}
 	return hashBytes(der, hashAlg)
 }
 
 func hashBytes(b []byte, hashAlg string) (string, error) {
 	switch hashAlg {
-	case "sha-256", "sha-384", "sha-512":
+	case "sha-256", "sha-384", "sha-512", "sha3-256", "sha3-384", "sha3-512":
 		// Delegate to the canonical github.com/varwof/types hash layer
 		// (single source of truth for SPKI digest computation).
-		oid, err := pki.ParseHashAlgo(strings.ReplaceAll(hashAlg, "-", ""))
+		oid, err := pki.ParseHashAlgo(strings.Replace(hashAlg, "sha-", "sha", 1))
 		if err != nil {
 			return "", err
 		}
@@ -76,7 +90,8 @@ func hashBytes(b []byte, hashAlg string) (string, error) {
 	}
 }
 
-// JWKThumbprint implements RFC 7638 for EC, RSA and OKP keys.
+// JWKThumbprint implements RFC 7638 for EC, RSA, OKP, and AKP keys
+// (the AKP member set is alg/kty/pub per RFC 9964).
 func JWKThumbprint(j JWK) (string, error) {
 	var canon string
 	switch j.Kty {
@@ -86,6 +101,11 @@ func JWKThumbprint(j JWK) (string, error) {
 		canon = `{"e":"` + j.E + `","kty":"RSA","n":"` + j.N + `"}`
 	case "OKP":
 		canon = `{"crv":"` + j.Crv + `","kty":"OKP","x":"` + j.X + `"}`
+	case "AKP":
+		if j.Alg == "" || j.Pub == "" {
+			return "", fmt.Errorf("AKP JWK requires alg and pub for thumbprint")
+		}
+		canon = `{"alg":"` + j.Alg + `","kty":"AKP","pub":"` + j.Pub + `"}`
 	default:
 		return "", fmt.Errorf("unsupported kty %q", j.Kty)
 	}
@@ -95,6 +115,9 @@ func JWKThumbprint(j JWK) (string, error) {
 
 // PublicKeyToJWK converts a public key to a minimal JWK.
 func PublicKeyToJWK(pub crypto.PublicKey) (JWK, error) {
+	if name, raw, err := pki.MLDSAPublicKeyInfo(pub); err == nil {
+		return JWK{Kty: "AKP", Alg: name, Pub: b64uEncode(raw)}, nil
+	}
 	switch k := pub.(type) {
 	case *ecdsa.PublicKey:
 		size := (k.Curve.Params().BitSize + 7) / 8
@@ -160,6 +183,21 @@ func JWKToPublic(j JWK) (crypto.PublicKey, error) {
 			return nil, err
 		}
 		return ed25519.PublicKey(xb), nil
+	case "AKP":
+		if j.Alg == "" {
+			return nil, fmt.Errorf("AKP JWK requires alg")
+		}
+		if j.Pub == "" {
+			return nil, fmt.Errorf("AKP JWK requires pub")
+		}
+		if j.Priv != "" {
+			return nil, fmt.Errorf("AKP JWK with priv is not a public key")
+		}
+		raw, err := b64uDecode(j.Pub)
+		if err != nil {
+			return nil, fmt.Errorf("AKP pub is not base64url: %w", err)
+		}
+		return pki.ParseMLDSAPublicKey(j.Alg, raw)
 	}
 	return nil, fmt.Errorf("unsupported kty %q", j.Kty)
 }
@@ -214,7 +252,11 @@ func (m *PrincipalKeyMaterial) LookupByBinding(p Principal) (crypto.PublicKey, e
 				continue
 			}
 			if h == p.KeyHash {
-				return cert.PublicKey, nil
+				pub, err := certPublicKey(cert)
+				if err != nil {
+					return nil, err
+				}
+				return pub, nil
 			}
 		}
 		return nil, fmt.Errorf("no certificate matches key_hash %s", p.KeyHash)

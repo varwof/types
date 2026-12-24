@@ -413,6 +413,10 @@ A verifier MUST fail closed by default when `cnf` is present but no proof
 is supplied.  A verification API MUST require an explicit,
 operator-configured unconstrained-bearer mode before accepting a token
 without a verified proof; that mode MUST be recorded in audit records.
+Explicit unconstrained-bearer mode applies to the lightweight profile and
+`da.ver=2` legacy DAs; it MUST NOT waive the `da.ver=3`
+`agent_key_binding` check, and a `da.ver=3` token without a presenter key
+MUST still be rejected.
 A deployment that intentionally accepts unconstrained bearer tokens MUST
 state that policy explicitly and SHOULD keep token lifetimes short; it
 MUST NOT claim sender-constrained behavior.  Offline handshake-time
@@ -2080,10 +2084,11 @@ draft-wei-aic-jwt-03 (2026-12-23):
   an informative per-call/transaction binding and WIT/WPT composition
   subsection.
 * Tightened proof-of-possession to fail closed by default (unconstrained
-  bearer mode must be explicit and audited), restricted this revision to
-  single-level delegation (`chain_depth` MUST be 0; `chain_depth > 0`
-  rejected fail-closed), and narrowed `hash_alg` to SHA-2/SHA-3 with
-  SHA-256-only `agent_key_binding`.
+  bearer mode must be explicit and audited, and cannot waive the
+  `da.ver=3` presenter-key check), restricted this revision to single-level
+  delegation (`chain_depth` MUST be 0; `chain_depth > 0` rejected
+  fail-closed), and narrowed `hash_alg` to SHA-2/SHA-3 with SHA-256-only
+  `agent_key_binding`.
 
 draft-wei-aic-jwt-02 (2026-10-02):
 

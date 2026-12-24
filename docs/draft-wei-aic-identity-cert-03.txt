@@ -1014,11 +1014,10 @@ AgentKeyBinding ::= SEQUENCE {
     keyHash  OCTET STRING (SIZE(1..64)),
     hashAlgo [0] EXPLICIT AlgorithmIdentifier OPTIONAL
 }
--- Binds the DA to the agent's public key: keyHash = SHA-256(SPKI DER),
--- hashAlgo omitted defaults to SHA-256 (OID 2.16.840.1.101.3.4.2.1).
--- In this revision hashAlgo MUST be absent or SHA-256.  Other
--- algorithms are not carried in the AIC extension separately from the
--- TBS and MUST be rejected fail-closed; keyHash MUST be 32 octets.
+-- Binds the DA to the agent's public key: keyHash = SHA-256(SPKI DER).
+-- For version 2, hashAlgo MUST be present and encode SHA-256
+-- (OID 2.16.840.1.101.3.4.2.1).  Omission or any other algorithm MUST be
+-- rejected fail-closed; keyHash MUST be 32 octets.
 
 -- PrincipalAuthorization Extension (OID: 1.3.6.1.4.1.66257.1.2)
 -- Carried in the Principal's certificate.
@@ -1058,6 +1057,7 @@ AICExtensions ::= SEQUENCE SIZE (1..MAX) OF ExtField
 ExtField ::= SEQUENCE {
     extnID      OBJECT IDENTIFIER,
     critical    BOOLEAN DEFAULT FALSE,
+    extnValue   OCTET STRING
 
 
 
@@ -1066,7 +1066,6 @@ Wei                       Expires 27 June 2027                 [Page 19]
 Internet-Draft               AIC Certificate               December 2026
 
 
-    extnValue   OCTET STRING
 }
 
 -- DelegationDepthControl carries the delegation chain depth.
@@ -1112,6 +1111,7 @@ AIC ::= {
         signatureValue <DER-encoded ECDSA signature over DelegationAuthTBS; raw for Ed25519/ML-DSA/Composite ML-DSA>
     }
 }
+
 
 
 
@@ -1444,11 +1444,11 @@ Internet-Draft               AIC Certificate               December 2026
    *  any other version value MUST be rejected.
 
    A binding is _valid_ when keyHash is exactly 32 octets (SHA-256) and
-   the effective hashAlgo is SHA-256 or omitted.  Because the AIC
-   extension does not carry the agentKeyBinding algorithm separately
-   from the signed TBS, this revision permits only SHA-256; an explicit
-   non-SHA-256 or otherwise unknown hashAlgo MUST be rejected with no
-   silent fallback, and SHA-1 MUST NOT be used.  The binding ties the
+   hashAlgo is present and encodes SHA-256.  Because the AIC extension
+   does not carry the agentKeyBinding algorithm separately from the
+   signed TBS, this revision permits only SHA-256; an omitted, non-SHA-
+   256, or otherwise unknown hashAlgo MUST be rejected with no silent
+   fallback, and SHA-1 MUST NOT be used.  The binding ties the
    authorization to the agent's public key (SPKI hash), so a valid
 
 
@@ -1701,9 +1701,10 @@ Internet-Draft               AIC Certificate               December 2026
            substitution mitigations); version = 2 requires a valid
            agentKeyBinding; any other version value MUST be rejected.
            When version = 2, reconstruct agentKeyBinding over
-           agent_cert.SPKI with SHA-256, verify keyHash is 32 octets and
-           equals that digest, and reject a non-SHA-256 or unknown
-           effective hashAlgo with no silent fallback.
+           agent_cert.SPKI with SHA-256 and an explicit hashAlgo = id-
+           sha256, verify keyHash is 32 octets and equals that digest,
+           and reject an omitted, non-SHA-256, or unknown hashAlgo with
+           no silent fallback.
 
         *  Verify that the principal's certificate chain validates to
            the same configured trust anchor as the agent certificate
@@ -1716,6 +1717,26 @@ Internet-Draft               AIC Certificate               December 2026
            notBefore) does not exceed
            delegationAuthorization.requestedLifetime, and that
            requestedLifetime is at most 86400 seconds (1 day).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 31]
+
+Internet-Draft               AIC Certificate               December 2026
+
 
         *  Verify that signatureAlgorithm is one of the permitted
            algorithms: ECDSA with SHA-256 (MUST), ECDSA with SHA-384 or
@@ -1730,13 +1751,6 @@ Internet-Draft               AIC Certificate               December 2026
            Composite ML-DSA.  A deployment policy MAY require ML-DSA or
            Composite ML-DSA; such a policy MUST reject classical-only
            signatures fail-closed (downgrade protection).
-
-
-
-Wei                       Expires 27 June 2027                 [Page 31]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    5.   *PA.authorizationConstraints Check*: If the
         PrincipalAuthorization extension in the principal's certificate
@@ -1768,6 +1782,18 @@ Internet-Draft               AIC Certificate               December 2026
         rejected fail-closed.  Multi-level delegation is outside the
         scope of this revision (see Delegation Depth).
 
+
+
+
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 32]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    9.   *Capability Evaluation*: For the capability required by the
         current request, route evaluation to the plugin registered for
         its schemeId.  If no plugin is registered or the capability is
@@ -1780,19 +1806,6 @@ Internet-Draft               AIC Certificate               December 2026
         party MUST reject the request.  Deployments SHOULD record the
         rejection with sufficient diagnostic information for audit
         purposes.
-
-
-
-
-
-
-
-
-
-Wei                       Expires 27 June 2027                 [Page 32]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
 5.2.  Offline Validation
 
@@ -1825,19 +1838,6 @@ Internet-Draft               AIC Certificate               December 2026
    declarations, authorization constraints, and delegation policies.
 
 6.1.  ASN.1 Definition
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -2243,13 +2243,18 @@ Internet-Draft               AIC Certificate               December 2026
 
 
    *  *pqc-required*: accept only pure ML-DSA or Composite ML-DSA for
-      every signature on the authorization path — the
-      DelegationAuthorization signature, the principal and agent
-      certificate signatures, and all CA signatures in their chains —
-      and require every principal, agent, and CA subject public key in
-      those chains to be an ML-DSA or Composite ML-DSA public key.  Any
-      classical-only signature or subject key on that path MUST be
-      rejected fail-closed (downgrade protection).
+      every signature on the authorization path that the relying party
+      verifies — the DelegationAuthorization signature, the principal
+      and agent certificate signatures, and every intermediate CA
+      signature in their presented chains — and require every principal,
+      agent, and intermediate CA subject public key on that path to be
+      an ML-DSA or Composite ML-DSA public key.  The trust anchor's
+      subject key MUST also be able to verify the path (so it is an ML-
+      DSA or Composite ML-DSA key when it signs a leaf or intermediate);
+      a trust anchor's self-signature is not a path-validation signature
+      and need not be PQC.  Any classical-only signature or subject key
+      on the authorization path MUST be rejected fail-closed (downgrade
+      protection).
 
    *  *hybrid-preferred*: accept classical and PQC during the
       transition, prefer Composite ML-DSA or pure ML-DSA-65 for new
@@ -2286,17 +2291,14 @@ Internet-Draft               AIC Certificate               December 2026
    to Varwof PKI (contact: Jijie Wei, pki@varwof.com).  The OID prefix
    is:
 
-   1.3.6.1.4.1.66257
-
-
-
-
 
 
 Wei                       Expires 27 June 2027                 [Page 41]
 
 Internet-Draft               AIC Certificate               December 2026
 
+
+   1.3.6.1.4.1.66257
 
 11.2.  OID Registration
 
@@ -2342,9 +2344,7 @@ Internet-Draft               AIC Certificate               December 2026
 
                                  Table 7
 
-   The http and database scheme identifiers are reserved as examples of
-   externally defined capability schemes; their semantics are defined by
-   the capability schemes themselves and not by this document.
+
 
 
 
@@ -2353,6 +2353,10 @@ Wei                       Expires 27 June 2027                 [Page 42]
 
 Internet-Draft               AIC Certificate               December 2026
 
+
+   The http and database scheme identifiers are reserved as examples of
+   externally defined capability schemes; their semantics are defined by
+   the capability schemes themselves and not by this document.
 
 12.  Implementation Status
 
@@ -2399,16 +2403,15 @@ Internet-Draft               AIC Certificate               December 2026
    *  https://github.com/varwof/aic-exec -- execution gate with local CA
       and per-call CLC enforcement (Apache-2.0);
 
-   *  https://github.com/varwof/client -- command-line client (Apache-
-      2.0).
-
-
 
 
 Wei                       Expires 27 June 2027                 [Page 43]
 
 Internet-Draft               AIC Certificate               December 2026
 
+
+   *  https://github.com/varwof/client -- command-line client (Apache-
+      2.0).
 
    Language ports of the AIC extension structures and validation logic
    are also published: C/OpenSSL (https://github.com/varwof/openaic),
@@ -2455,9 +2458,6 @@ Internet-Draft               AIC Certificate               December 2026
    sources.  The kit, including its source lock, is published in the
    EMILIA protocol repository at conformance/composition/aic-aeb-
    crossing-v0.2.
-
-
-
 
 
 
@@ -3007,17 +3007,17 @@ Internet-Draft               AIC Certificate               December 2026
 
    *  Tightened the PQC deployment profile to cover all signatures and
       subject keys on the authorization path; narrowed key-binding hash
-      algorithms to SHA-2/SHA-3 and made agentKeyBinding SHA-256 only;
-      added a normative SPIFFE SAN-to-agentId cross-check; corrected the
-      signatureValue encoding example; defined AIC.version and its
-      consistency with DelegationAuthTBS.version.
+      algorithms to SHA-2/SHA-3 and made agentKeyBinding explicit
+      SHA-256 only (omission rejected); added a normative SPIFFE SAN-to-
+      agentId cross-check; corrected the signatureValue encoding
+      example; defined AIC.version and its consistency with
+      DelegationAuthTBS.version.
 
    draft-wei-aic-identity-cert-02 (2026-10-02):
 
    *  Added Appendix A (Name Disambiguation): distinguishes this AIC
       from AgentIdentity/CyberSecAI, AIP (Singla), OpenA2A AIP (Fane),
       and DAAP.
-
 
 
 

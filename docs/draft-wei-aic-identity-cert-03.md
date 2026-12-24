@@ -887,11 +887,10 @@ AgentKeyBinding ::= SEQUENCE {
     keyHash  OCTET STRING (SIZE(1..64)),
     hashAlgo [0] EXPLICIT AlgorithmIdentifier OPTIONAL
 }
--- Binds the DA to the agent's public key: keyHash = SHA-256(SPKI DER),
--- hashAlgo omitted defaults to SHA-256 (OID 2.16.840.1.101.3.4.2.1).
--- In this revision hashAlgo MUST be absent or SHA-256.  Other
--- algorithms are not carried in the AIC extension separately from the
--- TBS and MUST be rejected fail-closed; keyHash MUST be 32 octets.
+-- Binds the DA to the agent's public key: keyHash = SHA-256(SPKI DER).
+-- For version 2, hashAlgo MUST be present and encode SHA-256
+-- (OID 2.16.840.1.101.3.4.2.1).  Omission or any other algorithm MUST be
+-- rejected fail-closed; keyHash MUST be 32 octets.
 
 -- PrincipalAuthorization Extension (OID: 1.3.6.1.4.1.66257.1.2)
 -- Carried in the Principal's certificate.
@@ -1253,12 +1252,12 @@ version-dependent, and the version/validation matrix is normative:
 * any other `version` value MUST be rejected.
 
 A binding is *valid* when `keyHash` is exactly 32 octets (SHA-256) and
-the effective `hashAlgo` is SHA-256 or omitted. Because the AIC
-extension does not carry the `agentKeyBinding` algorithm separately from
-the signed TBS, this revision permits only SHA-256; an explicit
-non-SHA-256 or otherwise unknown `hashAlgo` MUST be rejected with no
-silent fallback, and SHA-1 MUST NOT be used. The binding ties the
-authorization to the agent's public key (SPKI hash),
+`hashAlgo` is present and encodes SHA-256. Because the AIC extension does
+not carry the `agentKeyBinding` algorithm separately from the signed
+TBS, this revision permits only SHA-256; an omitted, non-SHA-256, or
+otherwise unknown `hashAlgo` MUST be rejected with no silent fallback,
+and SHA-1 MUST NOT be used. The binding ties the authorization to the
+agent's public key (SPKI hash),
 so a valid DelegationAuthorization cannot be transplanted onto a
 different agent key; version-1 authorizations lack this binding and
 are accepted for verification only under the substitution mitigations
@@ -1445,9 +1444,10 @@ TLS handshake completion:
      substitution mitigations); `version = 2` requires a valid
      `agentKeyBinding`; any other version value MUST be rejected. When
      `version = 2`, reconstruct `agentKeyBinding` over
-     `agent_cert.SPKI` with SHA-256, verify `keyHash` is 32 octets and
-     equals that digest, and reject a non-SHA-256 or unknown effective
-     `hashAlgo` with no silent fallback.
+     `agent_cert.SPKI` with SHA-256 and an explicit `hashAlgo =
+     id-sha256`, verify `keyHash` is 32 octets and equals that digest, and
+     reject an omitted, non-SHA-256, or unknown `hashAlgo` with no silent
+     fallback.
    * Verify that the principal's certificate chain validates to the
      same configured trust anchor as the agent certificate chain;
      chains that terminate at different trust anchors MUST be
@@ -1829,12 +1829,17 @@ Deployments SHOULD select one explicit algorithm policy and MUST NOT
 negotiate it down silently:
 
 * **pqc-required**: accept only pure ML-DSA or Composite ML-DSA for
-  every signature on the authorization path — the DelegationAuthorization
-  signature, the principal and agent certificate signatures, and all CA
-  signatures in their chains — and require every principal, agent, and
-  CA subject public key in those chains to be an ML-DSA or Composite
-  ML-DSA public key.  Any classical-only signature or subject key on that
-  path MUST be rejected fail-closed (downgrade protection).
+  every signature on the authorization path that the relying party
+  verifies — the DelegationAuthorization signature, the principal and
+  agent certificate signatures, and every intermediate CA signature in
+  their presented chains — and require every principal, agent, and
+  intermediate CA subject public key on that path to be an ML-DSA or
+  Composite ML-DSA public key.  The trust anchor's subject key MUST also
+  be able to verify the path (so it is an ML-DSA or Composite ML-DSA key
+  when it signs a leaf or intermediate); a trust anchor's self-signature
+  is not a path-validation signature and need not be PQC.  Any
+  classical-only signature or subject key on the authorization path MUST
+  be rejected fail-closed (downgrade protection).
 * **hybrid-preferred**: accept classical and PQC during the transition,
   prefer Composite ML-DSA or pure ML-DSA-65 for new issuance, and record
   the signature algorithm in audit records.
@@ -2336,10 +2341,11 @@ draft-wei-aic-identity-cert-03 (2026-12-23):
   commitment and holder binding.
 * Tightened the PQC deployment profile to cover all signatures and
   subject keys on the authorization path; narrowed key-binding hash
-  algorithms to SHA-2/SHA-3 and made `agentKeyBinding` SHA-256 only;
-  added a normative SPIFFE SAN-to-agentId cross-check; corrected the
-  `signatureValue` encoding example; defined `AIC.version` and its
-  consistency with `DelegationAuthTBS.version`.
+  algorithms to SHA-2/SHA-3 and made `agentKeyBinding` explicit
+  SHA-256 only (omission rejected); added a normative SPIFFE
+  SAN-to-agentId cross-check; corrected the `signatureValue` encoding
+  example; defined `AIC.version` and its consistency with
+  `DelegationAuthTBS.version`.
 
 draft-wei-aic-identity-cert-02 (2026-10-02):
 

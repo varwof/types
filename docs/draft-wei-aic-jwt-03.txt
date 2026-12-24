@@ -190,7 +190,7 @@ Internet-Draft                   AIC-JWT                   December 2026
    20. Change Log  . . . . . . . . . . . . . . . . . . . . . . . . .  48
    21. References  . . . . . . . . . . . . . . . . . . . . . . . . .  51
      21.1.  Normative References . . . . . . . . . . . . . . . . . .  51
-     21.2.  Informative References . . . . . . . . . . . . . . . . .  54
+     21.2.  Informative References . . . . . . . . . . . . . . . . .  53
    Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  55
 
 1.  Introduction
@@ -649,11 +649,14 @@ Internet-Draft                   AIC-JWT                   December 2026
    proof is supplied.  A verification API MUST require an explicit,
    operator-configured unconstrained-bearer mode before accepting a
    token without a verified proof; that mode MUST be recorded in audit
-   records.  A deployment that intentionally accepts unconstrained
-   bearer tokens MUST state that policy explicitly and SHOULD keep token
-   lifetimes short; it MUST NOT claim sender-constrained behavior.
-   Offline handshake-time authorization remains the domain of the X.509
-   AIC (mTLS) profile.
+   records.  Explicit unconstrained-bearer mode applies to the
+   lightweight profile and da.ver=2 legacy DAs; it MUST NOT waive the
+   da.ver=3 agent_key_binding check, and a da.ver=3 token without a
+   presenter key MUST still be rejected.  A deployment that
+   intentionally accepts unconstrained bearer tokens MUST state that
+   policy explicitly and SHOULD keep token lifetimes short; it MUST NOT
+   claim sender-constrained behavior.  Offline handshake-time
+   authorization remains the domain of the X.509 AIC (mTLS) profile.
 
 4.  Token Structure
 
@@ -664,15 +667,15 @@ Internet-Draft                   AIC-JWT                   December 2026
    The nested JWT model is defined by [RFC7519], and the signatures use
    the JWS mechanisms defined by [RFC7515].
 
-   1.  The principal creates the DA JWT (Section 5.2) and signs it with
-       the principal's private key.
-
 
 
 Wei                       Expires 27 June 2027                 [Page 12]
 
 Internet-Draft                   AIC-JWT                   December 2026
 
+
+   1.  The principal creates the DA JWT (Section 5.2) and signs it with
+       the principal's private key.
 
    2.  The agent or issuer constructs the outer payload (Section 5.1)
        containing the da claim whose value is the complete compact-
@@ -719,9 +722,6 @@ Internet-Draft                   AIC-JWT                   December 2026
 
    *  alg: a JOSE algorithm permitted by Section 4.5.
 
-   *  typ: the string aic+da+jwt.
-
-   *  kid: the identifier of the principal's signing key.
 
 
 
@@ -729,6 +729,10 @@ Wei                       Expires 27 June 2027                 [Page 13]
 
 Internet-Draft                   AIC-JWT                   December 2026
 
+
+   *  typ: the string aic+da+jwt.
+
+   *  kid: the identifier of the principal's signing key.
 
    The DA JWT MUST NOT be accepted as a standalone AIC-JWT or access
    token.  Verifiers operating in an AIC-JWT context MUST validate the
@@ -759,10 +763,6 @@ Internet-Draft                   AIC-JWT                   December 2026
 
    The following JOSE algorithms are permitted, mirroring the signature
    algorithm policy of the X.509 AIC specification:
-
-
-
-
 
 
 
@@ -2695,10 +2695,11 @@ Internet-Draft                   AIC-JWT                   December 2026
       composition subsection.
 
    *  Tightened proof-of-possession to fail closed by default
-      (unconstrained bearer mode must be explicit and audited),
-      restricted this revision to single-level delegation (chain_depth
-      MUST be 0; chain_depth > 0 rejected fail-closed), and narrowed
-      hash_alg to SHA-2/SHA-3 with SHA-256-only agent_key_binding.
+      (unconstrained bearer mode must be explicit and audited, and
+      cannot waive the da.ver=3 presenter-key check), restricted this
+      revision to single-level delegation (chain_depth MUST be 0;
+      chain_depth > 0 rejected fail-closed), and narrowed hash_alg to
+      SHA-2/SHA-3 with SHA-256-only agent_key_binding.
 
    draft-wei-aic-jwt-02 (2026-10-02):
 
@@ -2733,11 +2734,10 @@ Internet-Draft                   AIC-JWT                   December 2026
       Section 10.2 jwt-bearer presentation interoperable (resolves
       review by I.  Schrock, OAuth WG, 2026-09-04).
 
-
-
-
-
-
+   *  Role placement is mode-dependent: representative mode places the
+      resource owner / principal in sub and the agent in act (RFC 8693
+      actor / OAuth client); authorized mode places the agent in sub as
+      the authorized accessor (RFC 7523 Section 3, item 2A).  The X.509
 
 
 
@@ -2746,10 +2746,6 @@ Wei                       Expires 27 June 2027                 [Page 49]
 Internet-Draft                   AIC-JWT                   December 2026
 
 
-   *  Role placement is mode-dependent: representative mode places the
-      resource owner / principal in sub and the agent in act (RFC 8693
-      actor / OAuth client); authorized mode places the agent in sub as
-      the authorized accessor (RFC 7523 Section 3, item 2A).  The X.509
       convention that the certificate subject is the agent is retained
       in authorized mode only and stated as such (resolves review by J.
       Lombardo, OAuth WG, 2026-09-04).
@@ -2788,20 +2784,6 @@ Internet-Draft                   AIC-JWT                   December 2026
       nonce is the unpadded base64url encoding of exactly 32 octets;
       examples corrected accordingly.
 
-
-
-
-
-
-
-
-
-
-Wei                       Expires 27 June 2027                 [Page 50]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    *  Wording alignment (2026-09-08): clarified that AIC-JWT is not
       inherently sender-constrained and requires an enforced proof-of-
       possession mechanism for sender binding (Section 13.2); constraint
@@ -2812,6 +2794,13 @@ Internet-Draft                   AIC-JWT                   December 2026
 
    *  Reference implementations (Go and TypeScript/WebCrypto) updated
       with regression tests for the claims and role model above.
+
+
+
+Wei                       Expires 27 June 2027                 [Page 50]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    draft-wei-aic-jwt-00 (2026-08-24):
 
@@ -2848,16 +2837,6 @@ Internet-Draft                   AIC-JWT                   December 2026
               (JWT)", RFC 7519, DOI 10.17487/RFC7519, May 2015,
               <https://www.rfc-editor.org/rfc/rfc7519>.
 
-
-
-
-
-
-Wei                       Expires 27 June 2027                 [Page 51]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    [RFC7523]  Jones, M., Campbell, B., and C. Mortimore, "JSON Web Token
               (JWT) Profile for OAuth 2.0 Client Authentication and
               Authorization Grants", RFC 7523, DOI 10.17487/RFC7523, May
@@ -2871,6 +2850,13 @@ Internet-Draft                   AIC-JWT                   December 2026
               Possession Key Semantics for JSON Web Tokens (JWTs)",
               RFC 7800, DOI 10.17487/RFC7800, April 2016,
               <https://www.rfc-editor.org/rfc/rfc7800>.
+
+
+
+Wei                       Expires 27 June 2027                 [Page 51]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
@@ -2905,15 +2891,6 @@ Internet-Draft                   AIC-JWT                   December 2026
               Possession (DPoP)", RFC 9449, DOI 10.17487/RFC9449,
               September 2023, <https://www.rfc-editor.org/rfc/rfc9449>.
 
-
-
-
-
-Wei                       Expires 27 June 2027                 [Page 52]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    [RFC9470]  Bertocci, V. and B. Campbell, "OAuth 2.0 Step Up
               Authentication Challenge Protocol", RFC 9470,
               DOI 10.17487/RFC9470, September 2023,
@@ -2928,6 +2905,14 @@ Internet-Draft                   AIC-JWT                   December 2026
               and Certificate-Bound Access Tokens", RFC 8705,
               DOI 10.17487/RFC8705, February 2020,
               <https://www.rfc-editor.org/rfc/rfc8705>.
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 52]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    [RFC9864]  Jones, M.B. and O. Steele, "Fully-Specified Algorithms for
               JSON Object Signing and Encryption (JOSE) and CBOR Object
@@ -2962,14 +2947,6 @@ Internet-Draft                   AIC-JWT                   December 2026
               <https://datatracker.ietf.org/doc/draft-wei-aic-identity-
               cert/>.
 
-
-
-
-Wei                       Expires 27 June 2027                 [Page 53]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
 21.2.  Informative References
 
    [RFC5280]  Cooper, D., Santesson, S., Farrell, S., Boeyen, S.,
@@ -2982,6 +2959,16 @@ Internet-Draft                   AIC-JWT                   December 2026
               Code: The Implementation Status Section", BCP 205,
               RFC 7942, DOI 10.17487/RFC7942, July 2016,
               <https://www.rfc-editor.org/rfc/rfc7942>.
+
+
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 53]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
 
    [DAAP]     Kumar, S., "Delegated Agent Authorization Protocol
               (DAAP)", March 2026, <https://datatracker.ietf.org/doc/
@@ -3018,14 +3005,6 @@ Internet-Draft                   AIC-JWT                   December 2026
               Chains", December 2026, <https://datatracker.ietf.org/doc/
               draft-asor-wimse-agent-delegation-chain/>.
 
-
-
-
-Wei                       Expires 27 June 2027                 [Page 54]
-
-Internet-Draft                   AIC-JWT                   December 2026
-
-
    [JOSE-COMPOSITE]
               Prabel, L., Sun, S., Gray, J., and T. Reddy, "PQ/T Hybrid
               Composite Signatures for JOSE and COSE", November 2026,
@@ -3040,6 +3019,13 @@ Internet-Draft                   AIC-JWT                   December 2026
               <https://datatracker.ietf.org/doc/draft-ietf-wimse-
               workload-creds/>.
 
+
+
+Wei                       Expires 27 June 2027                 [Page 54]
+
+Internet-Draft                   AIC-JWT                   December 2026
+
+
    [WPT]      "Workload Proof Token (WPT)", September 2026,
               <https://datatracker.ietf.org/doc/draft-ietf-wimse-wpt/>.
 
@@ -3049,6 +3035,20 @@ Author's Address
    Individual
    Email: pki@varwof.com
    URI:   https://varwof.com
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

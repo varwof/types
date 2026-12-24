@@ -2149,6 +2149,10 @@ certificate thumbprint);<a href="#section-3.3-3.2.1" class="pilcrow">¶</a></p>
 is supplied.  A verification API MUST require an explicit,
 operator-configured unconstrained-bearer mode before accepting a token
 without a verified proof; that mode MUST be recorded in audit records.
+Explicit unconstrained-bearer mode applies to the lightweight profile and
+<code>da.ver=2</code> legacy DAs; it MUST NOT waive the <code>da.ver=3</code>
+          <code>agent_key_binding</code> check, and a <code>da.ver=3</code> token without a presenter key
+MUST still be rejected.
 A deployment that intentionally accepts unconstrained bearer tokens MUST
 state that policy explicitly and SHOULD keep token lifetimes short; it
 MUST NOT claim sender-constrained behavior.  Offline handshake-time
@@ -4554,10 +4558,11 @@ subsection.<a href="#section-20-2.7.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-20-2.8">
           <p id="section-20-2.8.1">Tightened proof-of-possession to fail closed by default (unconstrained
-bearer mode must be explicit and audited), restricted this revision to
-single-level delegation (<code>chain_depth</code> MUST be 0; <code>chain_depth &gt; 0</code>
-rejected fail-closed), and narrowed <code>hash_alg</code> to SHA-2/SHA-3 with
-SHA-256-only <code>agent_key_binding</code>.<a href="#section-20-2.8.1" class="pilcrow">¶</a></p>
+bearer mode must be explicit and audited, and cannot waive the
+<code>da.ver=3</code> presenter-key check), restricted this revision to single-level
+delegation (<code>chain_depth</code> MUST be 0; <code>chain_depth &gt; 0</code> rejected
+fail-closed), and narrowed <code>hash_alg</code> to SHA-2/SHA-3 with SHA-256-only
+<code>agent_key_binding</code>.<a href="#section-20-2.8.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <p id="section-20-3">draft-wei-aic-jwt-02 (2026-10-02):<a href="#section-20-3" class="pilcrow">¶</a></p>

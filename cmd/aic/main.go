@@ -1,4 +1,4 @@
-// Copyright 2026 Jijie Wei
+// SPDX-FileCopyrightText: 2026 Jijie Wei (varwof)
 // SPDX-License-Identifier: Apache-2.0
 
 // Command aic is a small CLI for the Varwof AIC protocol core.

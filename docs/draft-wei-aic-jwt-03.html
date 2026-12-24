@@ -1272,7 +1272,7 @@ li > p:last-of-type:only-child {
 </tr></thead>
 <tfoot><tr>
 <td class="left">Wei</td>
-<td class="center">Expires 26 June 2027</td>
+<td class="center">Expires 27 June 2027</td>
 <td class="right">[Page]</td>
 </tr></tfoot>
 </table>
@@ -1285,12 +1285,12 @@ li > p:last-of-type:only-child {
 <dd class="internet-draft">draft-wei-aic-jwt-03</dd>
 <dt class="label-published">Published:</dt>
 <dd class="published">
-<time datetime="2026-12-23" class="published">23 December 2026</time>
+<time datetime="2026-12-24" class="published">24 December 2026</time>
     </dd>
 <dt class="label-intended-status">Intended Status:</dt>
 <dd class="intended-status">Experimental</dd>
 <dt class="label-expires">Expires:</dt>
-<dd class="expires"><time datetime="2027-06-26">26 June 2027</time></dd>
+<dd class="expires"><time datetime="2027-06-27">27 June 2027</time></dd>
 <dt class="label-authors">Author:</dt>
 <dd class="authors">
 <div class="author">
@@ -1370,7 +1370,7 @@ security considerations for the AIC-JWT representation are included.<a href="#se
         time. It is inappropriate to use Internet-Drafts as reference
         material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
 <p id="section-boilerplate.1-4">
-        This Internet-Draft will expire on 26 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+        This Internet-Draft will expire on 27 June 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
 </section>
 </div>
 <div id="copyright">
@@ -1511,7 +1511,7 @@ security considerations for the AIC-JWT representation are included.<a href="#se
                 <p id="section-toc.1-1.8.2.2.1"><a href="#section-8.2" class="auto internal xref">8.2</a>.  <a href="#name-permission-intersection" class="internal xref">Permission Intersection</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.3">
-                <p id="section-toc.1-1.8.2.3.1"><a href="#section-8.3" class="auto internal xref">8.3</a>.  <a href="#name-multi-level-delegation" class="internal xref">Multi-level Delegation</a></p>
+                <p id="section-toc.1-1.8.2.3.1"><a href="#section-8.3" class="auto internal xref">8.3</a>.  <a href="#name-delegation-depth" class="internal xref">Delegation Depth</a></p>
 </li>
             </ul>
 </li>
@@ -2145,7 +2145,11 @@ certificate thumbprint);<a href="#section-3.3-3.2.1" class="pilcrow">¶</a></p>
             <p id="section-3.3-3.3.1">WIMSE Proof Token <span>[<a href="#WPT" class="cite xref">WPT</a>]</span> where a WIT/WPT deployment is used.<a href="#section-3.3-3.3.1" class="pilcrow">¶</a></p>
 </li>
         </ul>
-<p id="section-3.3-4">A deployment that intentionally accepts unconstrained bearer tokens MUST
+<p id="section-3.3-4">A verifier MUST fail closed by default when <code>cnf</code> is present but no proof
+is supplied.  A verification API MUST require an explicit,
+operator-configured unconstrained-bearer mode before accepting a token
+without a verified proof; that mode MUST be recorded in audit records.
+A deployment that intentionally accepts unconstrained bearer tokens MUST
 state that policy explicitly and SHOULD keep token lifetimes short; it
 MUST NOT claim sender-constrained behavior.  Offline handshake-time
 authorization remains the domain of the X.509 AIC (mTLS) profile.<a href="#section-3.3-4" class="pilcrow">¶</a></p>
@@ -2568,7 +2572,7 @@ standard OAuth resource servers.<a href="#section-5.1.1-1.13.1" class="pilcrow">
   "capabilities": [ ... ],
   "constraints": [ ... ],
   "chain_depth": 0,
-  "max_depth": 1,
+  "max_depth": 0,
   "extensions": { ... }
 }
 </code><a href="#section-5.1.2-2" class="pilcrow">¶</a></p>
@@ -2595,8 +2599,8 @@ pure-JSON deployments.  The <code>hash_alg</code> member disambiguates.<a href="
 </li>
                 <li class="normal" id="section-5.1.2-3.2.2.4">
                   <p id="section-5.1.2-3.2.2.4.1"><code>hash_alg</code> (REQUIRED when <code>key_hash</code> is an SPKI hash): the hash
-algorithm name (e.g., <code>sha-256</code>, <code>sha-384</code>, <code>sha-512</code>, <code>sha3-256</code>,
-<code>sm3</code>) or its ASN.1 OID string.  When the key is a JWK thumbprint,
+algorithm name: <code>sha-256</code>, <code>sha-384</code>, <code>sha-512</code>, <code>sha3-256</code>,
+<code>sha3-384</code>, or <code>sha3-512</code>.  When the key is a JWK thumbprint,
 <code>hash_alg</code> MUST be <code>"jkt"</code>.  For an <code>AKP</code> JWK (ML-DSA), the <code>jkt</code>
 value is the RFC 7638 thumbprint computed over the <code>alg</code>, <code>kty</code>,
 and <code>pub</code> members as specified in <span>[<a href="#RFC9964" class="cite xref">RFC9964</a>]</span>.  For an X.509
@@ -2621,12 +2625,14 @@ constraints; each entry is a Capability object whose <code>scheme</code> MUST be
 </li>
             <li class="normal" id="section-5.1.2-3.6">
               <p id="section-5.1.2-3.6.1"><code>chain_depth</code> (OPTIONAL, 0 to 255): current delegation depth,
-default 0.<a href="#section-5.1.2-3.6.1" class="pilcrow">¶</a></p>
+default 0.  This revision defines only <code>chain_depth = 0</code>; a verifier
+MUST reject a token with <code>chain_depth &gt; 0</code>.<a href="#section-5.1.2-3.6.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-5.1.2-3.7">
-              <p id="section-5.1.2-3.7.1"><code>max_depth</code> (OPTIONAL, 0 to 255): maximum delegation depth; MUST NOT
-exceed 1 as a best practice; <code>chain_depth</code> MUST NOT exceed
-<code>max_depth</code>.<a href="#section-5.1.2-3.7.1" class="pilcrow">¶</a></p>
+              <p id="section-5.1.2-3.7.1"><code>max_depth</code> (OPTIONAL, 0 to 255): maximum delegation depth; MUST be
+greater than or equal to <code>chain_depth</code>.  Values greater than 0 are
+reserved for a future multi-level profile and MUST NOT be interpreted
+as authorizing delegation in this revision.<a href="#section-5.1.2-3.7.1" class="pilcrow">¶</a></p>
 </li>
             <li class="normal" id="section-5.1.2-3.8">
               <p id="section-5.1.2-3.8.1"><code>extensions</code> (OPTIONAL, 0 to 32 entries): an object keyed by OID
@@ -2707,14 +2713,14 @@ profile version).  The cross-carrier mapping is: X.509 AIC DA v1
 <code>ver=2</code>): an object binding the DA to the Agent's public key:<a href="#section-5.2-3.2.1" class="pilcrow">¶</a></p>
 <ul class="normal">
 <li class="normal" id="section-5.2-3.2.2.1">
-                <p id="section-5.2-3.2.2.1.1"><code>hash_alg</code> (REQUIRED): the hash algorithm name (e.g., <code>sha-256</code>,
-<code>sha-384</code>, <code>sha-512</code>, <code>sha3-256</code>, <code>sm3</code>) or its ASN.1 OID string.<a href="#section-5.2-3.2.2.1.1" class="pilcrow">¶</a></p>
+                <p id="section-5.2-3.2.2.1.1"><code>hash_alg</code> (REQUIRED): MUST be <code>"sha-256"</code>.  This revision aligns
+<code>agent_key_binding</code> with the X.509 <code>AgentKeyBinding</code> hash, which is
+SHA-256 only; other values MUST be rejected fail-closed.<a href="#section-5.2-3.2.2.1.1" class="pilcrow">¶</a></p>
 </li>
               <li class="normal" id="section-5.2-3.2.2.2">
-                <p id="section-5.2-3.2.2.2.1"><code>key_hash</code> (REQUIRED): the base64url <span>[<a href="#RFC4648" class="cite xref">RFC4648</a>]</span> encoding of
-<code>hash_alg(SPKI DER)</code> over the Agent certificate's
-SubjectPublicKeyInfo, matching the X.509 <code>AgentKeyBinding</code>
-                  <code>hashAlgo</code> and <code>keyHash</code>.
+                <p id="section-5.2-3.2.2.2.1"><code>key_hash</code> (REQUIRED): the base64url <span>[<a href="#RFC4648" class="cite xref">RFC4648</a>]</span> encoding of the
+SHA-256 digest of the Agent certificate's SubjectPublicKeyInfo,
+matching the X.509 <code>AgentKeyBinding</code> <code>keyHash</code> (32 octets).
 The binding is covered by the principal signature.  The verifier
 MUST require the key identified by the outer <code>cnf</code> claim to match
 this binding before accepting a <code>ver=3</code> token.<a href="#section-5.2-3.2.2.2.1" class="pilcrow">¶</a></p>
@@ -3317,61 +3323,25 @@ carrier-neutral language such as the Capability Language Core <span>[<a href="#C
 can define them.<a href="#section-8.2-5" class="pilcrow">¶</a></p>
 </section>
 </div>
-<div id="multi-level-delegation">
+<div id="delegation-depth">
 <section id="section-8.3">
-        <h3 id="name-multi-level-delegation">
-<a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-multi-level-delegation" class="section-name selfRef">Multi-level Delegation</a>
+        <h3 id="name-delegation-depth">
+<a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-delegation-depth" class="section-name selfRef">Delegation Depth</a>
         </h3>
-<p id="section-8.3-1">Single-level delegation (Principal -&gt; Agent, <code>chain_depth=0</code>) MUST be
-supported and is the default.  Depth-1 chains (Principal -&gt; Agent -&gt;
-sub-Agent, <code>chain_depth=1</code>) MAY be supported.  Multi-level delegation
-requires an explicit delegation authority at each delegating level:
-an agent may delegate only if the DA that authorized it carries an
-explicit right to delegate (for example, a may-delegate capability or
-a delegation-policy allowance with an explicit depth bound); an agent
-without that right MUST NOT sign a DA for a sub-agent.<a href="#section-8.3-1" class="pilcrow">¶</a></p>
-<p id="section-8.3-2">Each hop in a supported chain produces an independently signed DA JWT.
-The signer of a hop is the delegating agent; the original principal
-remains the root authorizing party and MUST be identified separately
-from the hop signer (delegator vs. delegate vs. root principal).  The
-delegator's own DA MUST record the delegation right and the current
-<code>chain_depth</code>; capabilities are recursively narrowed along the chain.
-Per-hop narrowing is a containment relation; the Capability Language
-Core <span>[<a href="#CLC" class="cite xref">CLC</a>]</span> defines that relation, while AIC-JWT validates the hop
-authority and depth.
-Verification of a hop MUST establish all of the following: the hop
-signer holds an explicit delegation authority; the delegated
-capabilities are a subset of the delegator's effective capabilities;
-<code>chain_depth</code> increases by exactly one per hop; and <code>chain_depth</code> does
-not exceed <code>max_depth</code>.  Cycles are prevented by strictly monotonic
-<code>chain_depth</code>.  Deployments SHOULD use <code>max_depth = 1</code>; larger values
-MAY be supported only with equivalent chain-size, capability-
-narrowing, and resource limits.  A sub-agent at the configured
-<code>max_depth</code> MUST NOT delegate further.  Credential bomb attacks are
-limited by a gateway-configured maximum bundle size (default 8
-certificates or equivalent tokens).<a href="#section-8.3-2" class="pilcrow">¶</a></p>
-<p id="section-8.3-3">Chains deeper than 1 are not prohibited by this specification, but they
-are not recommended and this revision does not define their semantics:
-conformance is limited to the <code>chain_depth = 0</code> default and the depth-1
-option.  Any future revision that defines them is bound by the same
-guardrails as the X.509 profile (<span>[<a href="#AIC" class="cite xref">AIC</a>]</span> Section 2.3.1): independently
-signed authorization per hop, monotonic intersection, bounded depth and
-loop prevention, attribution to the root principal, and a stated legal
-basis at each hop.  A deployment that uses deeper chains inherits one
-specific consequence: <strong>responsibility boundaries blur as the chain
-grows</strong>, because each intermediate agent acts under authority it
-received and then passes it on, so the legal status of the intermediate
-agents and the audit actor semantics become ambiguous.  The
-accountability model of this specification is anchored to the natural
-person at the top of the chain and is best preserved by a shallow chain.<a href="#section-8.3-3" class="pilcrow">¶</a></p>
-<p id="section-8.3-4">This revision does not define a parent-token commitment or a holder
-binding for a multi-hop chain.  Deployments that need offline, verifiable,
-attenuated delegation beyond this profile SHOULD use a carrier profile
-such as the Agent Delegation Chain <span>[<a href="#ASOR" class="cite xref">ASOR</a>]</span> (<code>par_hash</code> parent commitment,
-principal invariance, monotonic attenuation/expiry, holder binding, and
-status-list machinery).  The AIC-JWT multi-level fields MUST NOT be
-described as conforming to <span>[<a href="#ASOR" class="cite xref">ASOR</a>]</span> without implementing that carrier
-profile.<a href="#section-8.3-4" class="pilcrow">¶</a></p>
+<p id="section-8.3-1">Single-level delegation (Principal -&gt; Agent, <code>chain_depth=0</code>) is the
+only delegation profile defined by this revision.  A verifier MUST
+require <code>chain_depth = 0</code> and MUST reject a token with
+<code>chain_depth &gt; 0</code> fail-closed.<a href="#section-8.3-1" class="pilcrow">¶</a></p>
+<p id="section-8.3-2">This revision does not define a parent-token commitment, holder binding,
+delegator field, or root-principal attribution for multi-hop chains.
+Depth-1 and deeper chains therefore cannot be verified under this
+profile and are outside its scope.  Deployments that need offline,
+verifiable, attenuated delegation MUST use a carrier profile such as the
+Agent Delegation Chain <span>[<a href="#ASOR" class="cite xref">ASOR</a>]</span> (<code>par_hash</code> parent commitment, principal
+invariance, monotonic attenuation/expiry, holder binding, and status-list
+machinery), or a future revision that defines the required fields and
+guardrails.  The AIC-JWT multi-level fields MUST NOT be described as
+conforming to <span>[<a href="#ASOR" class="cite xref">ASOR</a>]</span> without implementing that carrier profile.<a href="#section-8.3-2" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -3434,8 +3404,9 @@ determined by <code>hash_alg</code>:<a href="#section-9.2-1" class="pilcrow">¶<
 <li class="normal" id="section-9.2-2.1">
             <p id="section-9.2-2.1.1">SPKI hash: <code>key_hash = base64url(hash_alg(SPKI))</code>, with
 <code>hash_alg</code> defaulting to SHA-256.  The default binding is SHA-256
-over the DER-encoded SPKI; additional hash algorithms MAY be
-specified by the AIC registry.<a href="#section-9.2-2.1.1" class="pilcrow">¶</a></p>
+over the DER-encoded SPKI; the supported <code>hash_alg</code> names are
+<code>sha-256</code>, <code>sha-384</code>, <code>sha-512</code>, <code>sha3-256</code>, <code>sha3-384</code>, and
+<code>sha3-512</code> (Section 5.1.2).<a href="#section-9.2-2.1.1" class="pilcrow">¶</a></p>
 </li>
           <li class="normal" id="section-9.2-2.2">
             <p id="section-9.2-2.2.1">JWK thumbprint: <code>key_hash = jkt</code> per RFC 7638, <code>hash_alg = "jkt"</code>.
@@ -3743,10 +3714,9 @@ check that the DA <code>nonce</code> decodes to 32 bytes; validate the RFC 7523
 claims per Section 5.2 (<code>iss</code> equal to the principal identifier,
 the per-mode <code>sub</code>, <code>aud</code> consistent with the issuer that redeemed
 the grant (the outer token's <code>iss</code>), canonical <code>exp = ts +
-requested_lifetime</code>, and <code>jti</code> equal to <code>nonce</code>).  For multi-level
-delegation (Section 8.3), this step applies recursively to each DA
-JWT in the chain, each verified against its delegator's key
-material.  The DA nonce uniqueness check is performed
+requested_lifetime</code>, and <code>jti</code> equal to <code>nonce</code>).  The DA claim set
+is single-level; a token with <code>chain_depth &gt; 0</code> is rejected in step 7.
+The DA nonce uniqueness check is performed
 by the ISSUER at issuance (Section 10) and MUST NOT be treated as
 single-use by the verifier: the same
 access token is legitimately presented multiple times within its
@@ -3773,11 +3743,10 @@ representative delegation; verify <code>C_agent</code> is a subset of
 <code>P_grants</code> (with parameter intersection per Section 6.3).<a href="#section-11-2.6.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-11-2.7">
-          <p id="section-11-2.7.1"><strong>Delegation depth check</strong>: verify <code>chain_depth &lt;= max_depth</code>
-and, for multi-level chains (Section 8.3), that depth increases by
-exactly one per hop and that each hop's delegated capabilities are
-a subset of the delegator's effective capabilities:
-<code>C_n &lt;= C_(n-1) &lt;= ... &lt;= P_grants</code>.  No hop may expand authority.<a href="#section-11-2.7.1" class="pilcrow">¶</a></p>
+          <p id="section-11-2.7.1"><strong>Delegation depth check</strong>: require <code>chain_depth = 0</code> and
+<code>chain_depth &lt;= max_depth</code>; a token with <code>chain_depth &gt; 0</code> MUST be
+rejected fail-closed (Section 8.3).  Multi-level chain verification is
+outside this revision.<a href="#section-11-2.7.1" class="pilcrow">¶</a></p>
 </li>
         <li id="section-11-2.8">
           <p id="section-11-2.8.1"><strong>Constraint evaluation</strong>: the effective constraint set is the
@@ -3810,7 +3779,7 @@ sufficient diagnostic information for audit.<a href="#section-11-2.11.1" class="
 particular: effective capabilities are a subset of the principal
 grants (and of each delegator's capabilities in a chain); effective
 expiry does not exceed the DA <code>exp</code> or the deployment's maximum
-lifetime; <code>chain_depth</code> does not exceed <code>max_depth</code>; and every
+lifetime; <code>chain_depth</code> is 0 and does not exceed <code>max_depth</code>; and every
 applicable constraint is satisfied.<a href="#section-11-3" class="pilcrow">¶</a></p>
 </section>
 </div>
@@ -3859,7 +3828,7 @@ applicable constraint is satisfied.<a href="#section-11-3" class="pilcrow">¶</a
       { "scheme": "varwof/constraint-v1", "id": "allowed-cidr", "params": ["10.0.0.0/8"] }
     ],
     "chain_depth": 0,
-    "max_depth": 1
+    "max_depth": 0
   },
   "da": "&lt;DA JWT from Section 12.2&gt;"
 }
@@ -3950,9 +3919,12 @@ use it as a bearer credential until expiry.  Deployments MUST use TLS.
 The token MUST carry <code>cnf</code> binding it to the Agent key, and a verifier
 MUST enforce proof of possession when <code>cnf</code> is present (Section 3.3):
 DPoP <span>[<a href="#RFC9449" class="cite xref">RFC9449</a>]</span>, mTLS certificate-bound validation <span>[<a href="#RFC8705" class="cite xref">RFC8705</a>]</span>, or WIMSE
-WPT <span>[<a href="#WPT" class="cite xref">WPT</a>]</span> according to the deployment profile.  A deployment that
-accepts unconstrained bearer tokens MUST state that policy explicitly and
-MUST NOT claim sender-constrained behavior.  Where higher assurance is
+WPT <span>[<a href="#WPT" class="cite xref">WPT</a>]</span> according to the deployment profile.  A verifier MUST fail closed by default when <code>cnf</code> is present but no
+proof is supplied; an explicit, operator-configured unconstrained-bearer
+mode is required to accept a token without proof, and that mode MUST be
+recorded in audit records.  A deployment that accepts unconstrained
+bearer tokens MUST state that policy explicitly and MUST NOT claim
+sender-constrained behavior.  Where higher assurance is
 required, the AS MAY challenge the principal with step-up authentication
 <span>[<a href="#RFC9470" class="cite xref">RFC9470</a>]</span> before issuing or refreshing tokens.  Replay is additionally
 bounded by the DA <code>nonce</code>/<code>jti</code> uniqueness check at issuance and by the
@@ -4565,9 +4537,10 @@ composite algorithms but is not yet an RFC and is not enabled here
         <li class="normal" id="section-20-2.5">
           <p id="section-20-2.5.1">Aligned with WIMSE AIMS-01 and tightened proof-of-possession: when <code>cnf</code>
 is present the verifier MUST enforce DPoP, mTLS certificate binding, or
-WPT; a bare <code>cnf</code> is not proof of possession.  Added the multi-level
-ASOR boundary, explicit operator/sponsor limitation, single-trust-domain
-scope, and fail-closed status-check wording.<a href="#section-20-2.5.1" class="pilcrow">¶</a></p>
+WPT; a bare <code>cnf</code> is not proof of possession.  Added the single-level
+delegation boundary with <span>[<a href="#ASOR" class="cite xref">ASOR</a>]</span> scope, explicit operator/sponsor
+limitation, single-trust-domain scope, and fail-closed status-check
+wording.<a href="#section-20-2.5.1" class="pilcrow">¶</a></p>
 </li>
         <li class="normal" id="section-20-2.6">
           <p id="section-20-2.6.1">Refreshed Implementation Status (2026-12-23): Go + CIRCL ML-DSA/AKP,
@@ -4578,6 +4551,13 @@ and test results.<a href="#section-20-2.6.1" class="pilcrow">¶</a></p>
           <p id="section-20-2.7.1">Added the explicit PQC deployment policy (aligned with NIST IR 8547) and
 an informative per-call/transaction binding and WIT/WPT composition
 subsection.<a href="#section-20-2.7.1" class="pilcrow">¶</a></p>
+</li>
+        <li class="normal" id="section-20-2.8">
+          <p id="section-20-2.8.1">Tightened proof-of-possession to fail closed by default (unconstrained
+bearer mode must be explicit and audited), restricted this revision to
+single-level delegation (<code>chain_depth</code> MUST be 0; <code>chain_depth &gt; 0</code>
+rejected fail-closed), and narrowed <code>hash_alg</code> to SHA-2/SHA-3 with
+SHA-256-only <code>agent_key_binding</code>.<a href="#section-20-2.8.1" class="pilcrow">¶</a></p>
 </li>
       </ul>
 <p id="section-20-3">draft-wei-aic-jwt-02 (2026-10-02):<a href="#section-20-3" class="pilcrow">¶</a></p>

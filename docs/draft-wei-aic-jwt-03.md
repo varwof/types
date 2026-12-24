@@ -409,6 +409,10 @@ deployment profile:
   certificate thumbprint);
 * WIMSE Proof Token [WPT] where a WIT/WPT deployment is used.
 
+A verifier MUST fail closed by default when `cnf` is present but no proof
+is supplied.  A verification API MUST require an explicit,
+operator-configured unconstrained-bearer mode before accepting a token
+without a verified proof; that mode MUST be recorded in audit records.
 A deployment that intentionally accepts unconstrained bearer tokens MUST
 state that policy explicitly and SHOULD keep token lifetimes short; it
 MUST NOT claim sender-constrained behavior.  Offline handshake-time
@@ -660,7 +664,7 @@ The `aic` claim (REQUIRED) is a JSON object:
   "capabilities": [ ... ],
   "constraints": [ ... ],
   "chain_depth": 0,
-  "max_depth": 1,
+  "max_depth": 0,
   "extensions": { ... }
 }
 ```
@@ -676,8 +680,8 @@ The `aic` claim (REQUIRED) is a JSON object:
     (b) the [RFC7638] JWK thumbprint (`jkt`) of the principal's JWK in
     pure-JSON deployments.  The `hash_alg` member disambiguates.
   * `hash_alg` (REQUIRED when `key_hash` is an SPKI hash): the hash
-    algorithm name (e.g., `sha-256`, `sha-384`, `sha-512`, `sha3-256`,
-    `sm3`) or its ASN.1 OID string.  When the key is a JWK thumbprint,
+    algorithm name: `sha-256`, `sha-384`, `sha-512`, `sha3-256`,
+    `sha3-384`, or `sha3-512`.  When the key is a JWK thumbprint,
     `hash_alg` MUST be `"jkt"`.  For an `AKP` JWK (ML-DSA), the `jkt`
     value is the RFC 7638 thumbprint computed over the `alg`, `kty`,
     and `pub` members as specified in [RFC9964].  For an X.509
@@ -692,10 +696,12 @@ The `aic` claim (REQUIRED) is a JSON object:
   constraints; each entry is a Capability object whose `scheme` MUST be
   `varwof/constraint-v1`.
 * `chain_depth` (OPTIONAL, 0 to 255): current delegation depth,
-  default 0.
-* `max_depth` (OPTIONAL, 0 to 255): maximum delegation depth; MUST NOT
-  exceed 1 as a best practice; `chain_depth` MUST NOT exceed
-  `max_depth`.
+  default 0.  This revision defines only `chain_depth = 0`; a verifier
+  MUST reject a token with `chain_depth > 0`.
+* `max_depth` (OPTIONAL, 0 to 255): maximum delegation depth; MUST be
+  greater than or equal to `chain_depth`.  Values greater than 0 are
+  reserved for a future multi-level profile and MUST NOT be interpreted
+  as authorizing delegation in this revision.
 * `extensions` (OPTIONAL, 0 to 32 entries): an object keyed by OID
   strings; each value is `{ "critical": boolean, "value": <JSON> }`.
   Unknown extensions with `critical: true` MUST cause rejection;
@@ -759,12 +765,12 @@ MUST carry the RFC 7523 claims `iss`, `sub`, `aud`, `exp` and `jti`:
   [AIC] = `da.ver=2`; X.509 AIC DA v2 [AIC] = `da.ver=3`.
 * `agent_key_binding` (REQUIRED when `ver=3`; MUST be absent when
   `ver=2`): an object binding the DA to the Agent's public key:
-  * `hash_alg` (REQUIRED): the hash algorithm name (e.g., `sha-256`,
-    `sha-384`, `sha-512`, `sha3-256`, `sm3`) or its ASN.1 OID string.
-  * `key_hash` (REQUIRED): the base64url [RFC4648] encoding of
-    `hash_alg(SPKI DER)` over the Agent certificate's
-    SubjectPublicKeyInfo, matching the X.509 `AgentKeyBinding`
-    `hashAlgo` and `keyHash`.
+  * `hash_alg` (REQUIRED): MUST be `"sha-256"`.  This revision aligns
+    `agent_key_binding` with the X.509 `AgentKeyBinding` hash, which is
+    SHA-256 only; other values MUST be rejected fail-closed.
+  * `key_hash` (REQUIRED): the base64url [RFC4648] encoding of the
+    SHA-256 digest of the Agent certificate's SubjectPublicKeyInfo,
+    matching the X.509 `AgentKeyBinding` `keyHash` (32 octets).
   The binding is covered by the principal signature.  The verifier
   MUST require the key identified by the outer `cnf` claim to match
   this binding before accepting a `ver=3` token.
@@ -1112,61 +1118,23 @@ The subset and intersection semantics used by `CapabilityMatch` and
 carrier-neutral language such as the Capability Language Core [CLC]
 can define them.
 
-## 8.3. Multi-level Delegation
+## 8.3. Delegation Depth
 
-Single-level delegation (Principal -> Agent, `chain_depth=0`) MUST be
-supported and is the default.  Depth-1 chains (Principal -> Agent ->
-sub-Agent, `chain_depth=1`) MAY be supported.  Multi-level delegation
-requires an explicit delegation authority at each delegating level:
-an agent may delegate only if the DA that authorized it carries an
-explicit right to delegate (for example, a may-delegate capability or
-a delegation-policy allowance with an explicit depth bound); an agent
-without that right MUST NOT sign a DA for a sub-agent.
+Single-level delegation (Principal -> Agent, `chain_depth=0`) is the
+only delegation profile defined by this revision.  A verifier MUST
+require `chain_depth = 0` and MUST reject a token with
+`chain_depth > 0` fail-closed.
 
-Each hop in a supported chain produces an independently signed DA JWT.
-The signer of a hop is the delegating agent; the original principal
-remains the root authorizing party and MUST be identified separately
-from the hop signer (delegator vs. delegate vs. root principal).  The
-delegator's own DA MUST record the delegation right and the current
-`chain_depth`; capabilities are recursively narrowed along the chain.
-Per-hop narrowing is a containment relation; the Capability Language
-Core [CLC] defines that relation, while AIC-JWT validates the hop
-authority and depth.
-Verification of a hop MUST establish all of the following: the hop
-signer holds an explicit delegation authority; the delegated
-capabilities are a subset of the delegator's effective capabilities;
-`chain_depth` increases by exactly one per hop; and `chain_depth` does
-not exceed `max_depth`.  Cycles are prevented by strictly monotonic
-`chain_depth`.  Deployments SHOULD use `max_depth = 1`; larger values
-MAY be supported only with equivalent chain-size, capability-
-narrowing, and resource limits.  A sub-agent at the configured
-`max_depth` MUST NOT delegate further.  Credential bomb attacks are
-limited by a gateway-configured maximum bundle size (default 8
-certificates or equivalent tokens).
-
-Chains deeper than 1 are not prohibited by this specification, but they
-are not recommended and this revision does not define their semantics:
-conformance is limited to the `chain_depth = 0` default and the depth-1
-option.  Any future revision that defines them is bound by the same
-guardrails as the X.509 profile ([AIC] Section 2.3.1): independently
-signed authorization per hop, monotonic intersection, bounded depth and
-loop prevention, attribution to the root principal, and a stated legal
-basis at each hop.  A deployment that uses deeper chains inherits one
-specific consequence: **responsibility boundaries blur as the chain
-grows**, because each intermediate agent acts under authority it
-received and then passes it on, so the legal status of the intermediate
-agents and the audit actor semantics become ambiguous.  The
-accountability model of this specification is anchored to the natural
-person at the top of the chain and is best preserved by a shallow chain.
-
-This revision does not define a parent-token commitment or a holder
-binding for a multi-hop chain.  Deployments that need offline, verifiable,
-attenuated delegation beyond this profile SHOULD use a carrier profile
-such as the Agent Delegation Chain [ASOR] (`par_hash` parent commitment,
-principal invariance, monotonic attenuation/expiry, holder binding, and
-status-list machinery).  The AIC-JWT multi-level fields MUST NOT be
-described as conforming to [ASOR] without implementing that carrier
-profile.
+This revision does not define a parent-token commitment, holder binding,
+delegator field, or root-principal attribution for multi-hop chains.
+Depth-1 and deeper chains therefore cannot be verified under this
+profile and are outside its scope.  Deployments that need offline,
+verifiable, attenuated delegation MUST use a carrier profile such as the
+Agent Delegation Chain [ASOR] (`par_hash` parent commitment, principal
+invariance, monotonic attenuation/expiry, holder binding, and status-list
+machinery), or a future revision that defines the required fields and
+guardrails.  The AIC-JWT multi-level fields MUST NOT be described as
+conforming to [ASOR] without implementing that carrier profile.
 
 ---
 
@@ -1202,8 +1170,9 @@ determined by `hash_alg`:
 
 * SPKI hash: `key_hash = base64url(hash_alg(SPKI))`, with
   `hash_alg` defaulting to SHA-256.  The default binding is SHA-256
-  over the DER-encoded SPKI; additional hash algorithms MAY be
-  specified by the AIC registry.
+  over the DER-encoded SPKI; the supported `hash_alg` names are
+  `sha-256`, `sha-384`, `sha-512`, `sha3-256`, `sha3-384`, and
+  `sha3-512` (Section 5.1.2).
 * JWK thumbprint: `key_hash = jkt` per RFC 7638, `hash_alg = "jkt"`.
   The value `jkt` denotes the RFC 7638 JWK Thumbprint binding method
   (computed with SHA-256 over the canonical JWK members); it is not
@@ -1441,10 +1410,9 @@ receiving the AIC-JWT and bundle:
    claims per Section 5.2 (`iss` equal to the principal identifier,
    the per-mode `sub`, `aud` consistent with the issuer that redeemed
    the grant (the outer token's `iss`), canonical `exp = ts +
-   requested_lifetime`, and `jti` equal to `nonce`).  For multi-level
-   delegation (Section 8.3), this step applies recursively to each DA
-   JWT in the chain, each verified against its delegator's key
-   material.  The DA nonce uniqueness check is performed
+   requested_lifetime`, and `jti` equal to `nonce`).  The DA claim set
+   is single-level; a token with `chain_depth > 0` is rejected in step 7.
+   The DA nonce uniqueness check is performed
    by the ISSUER at issuance (Section 10) and MUST NOT be treated as
    single-use by the verifier: the same
    access token is legitimately presented multiple times within its
@@ -1465,11 +1433,10 @@ receiving the AIC-JWT and bundle:
    certificate from the bundle; verify `allowed_mode` permits
    representative delegation; verify `C_agent` is a subset of
    `P_grants` (with parameter intersection per Section 6.3).
-7. **Delegation depth check**: verify `chain_depth <= max_depth`
-   and, for multi-level chains (Section 8.3), that depth increases by
-   exactly one per hop and that each hop's delegated capabilities are
-   a subset of the delegator's effective capabilities:
-   `C_n <= C_(n-1) <= ... <= P_grants`.  No hop may expand authority.
+7. **Delegation depth check**: require `chain_depth = 0` and
+   `chain_depth <= max_depth`; a token with `chain_depth > 0` MUST be
+   rejected fail-closed (Section 8.3).  Multi-level chain verification is
+   outside this revision.
 8. **Constraint evaluation**: the effective constraint set is the
    conjunction of all applicable `aic.constraints` and, in
    `representative` mode, PA constraints; a request MUST satisfy
@@ -1493,7 +1460,7 @@ Verification MUST NOT expand any authorization property.  In
 particular: effective capabilities are a subset of the principal
 grants (and of each delegator's capabilities in a chain); effective
 expiry does not exceed the DA `exp` or the deployment's maximum
-lifetime; `chain_depth` does not exceed `max_depth`; and every
+lifetime; `chain_depth` is 0 and does not exceed `max_depth`; and every
 applicable constraint is satisfied.
 
 ---
@@ -1540,7 +1507,7 @@ Payload:
       { "scheme": "varwof/constraint-v1", "id": "allowed-cidr", "params": ["10.0.0.0/8"] }
     ],
     "chain_depth": 0,
-    "max_depth": 1
+    "max_depth": 0
   },
   "da": "<DA JWT from Section 12.2>"
 }
@@ -1619,9 +1586,12 @@ use it as a bearer credential until expiry.  Deployments MUST use TLS.
 The token MUST carry `cnf` binding it to the Agent key, and a verifier
 MUST enforce proof of possession when `cnf` is present (Section 3.3):
 DPoP [RFC9449], mTLS certificate-bound validation [RFC8705], or WIMSE
-WPT [WPT] according to the deployment profile.  A deployment that
-accepts unconstrained bearer tokens MUST state that policy explicitly and
-MUST NOT claim sender-constrained behavior.  Where higher assurance is
+WPT [WPT] according to the deployment profile.  A verifier MUST fail closed by default when `cnf` is present but no
+proof is supplied; an explicit, operator-configured unconstrained-bearer
+mode is required to accept a token without proof, and that mode MUST be
+recorded in audit records.  A deployment that accepts unconstrained
+bearer tokens MUST state that policy explicitly and MUST NOT claim
+sender-constrained behavior.  Where higher assurance is
 required, the AS MAY challenge the principal with step-up authentication
 [RFC9470] before issuing or refreshing tokens.  Replay is additionally
 bounded by the DA `nonce`/`jti` uniqueness check at issuance and by the
@@ -2099,15 +2069,21 @@ draft-wei-aic-jwt-03 (2026-12-23):
   (implementations reject them fail-closed until a future revision).
 * Aligned with WIMSE AIMS-01 and tightened proof-of-possession: when `cnf`
   is present the verifier MUST enforce DPoP, mTLS certificate binding, or
-  WPT; a bare `cnf` is not proof of possession.  Added the multi-level
-  ASOR boundary, explicit operator/sponsor limitation, single-trust-domain
-  scope, and fail-closed status-check wording.
+  WPT; a bare `cnf` is not proof of possession.  Added the single-level
+  delegation boundary with [ASOR] scope, explicit operator/sponsor
+  limitation, single-trust-domain scope, and fail-closed status-check
+  wording.
 * Refreshed Implementation Status (2026-12-23): Go + CIRCL ML-DSA/AKP,
   Java/.NET SDK ports (including Composite X.509), cross-language vectors,
   and test results.
 * Added the explicit PQC deployment policy (aligned with NIST IR 8547) and
   an informative per-call/transaction binding and WIT/WPT composition
   subsection.
+* Tightened proof-of-possession to fail closed by default (unconstrained
+  bearer mode must be explicit and audited), restricted this revision to
+  single-level delegation (`chain_depth` MUST be 0; `chain_depth > 0`
+  rejected fail-closed), and narrowed `hash_alg` to SHA-2/SHA-3 with
+  SHA-256-only `agent_key_binding`.
 
 draft-wei-aic-jwt-02 (2026-10-02):
 

@@ -615,55 +615,37 @@ enforcement layer applied by the relying party. It is NOT part of the
 authorization model defined by this specification and MUST NOT be
 confused with the P (AND) C authorization intersection.
 
-## Multi-Level Delegation
+## Delegation Depth
 
-Single-level delegation (Principal -> Agent, chainDepth = 0) is the
-default and recommended deployment mode. A delegation chain of depth 1
-(Principal -> Agent -> sub-Agent, chainDepth = 1) MAY be supported
-when a deployment requires it, in which case the delegating agent
-signs a DelegationAuthorization for the sub-agent:
+Single-level delegation (Principal -> Agent, chainDepth = 0) is the only
+delegation profile defined by this revision.  The chain depth is carried
+in a DelegationDepthControl extension with chainDepth and maxDepth
+fields.  In this revision:
 
-* **chainDepth = 0 (default)**: direct delegation from the principal
-  to the agent (Principal -> Agent).
-* **chainDepth = 1 (optional)**: one additional level (Principal ->
-  Agent ->
-  sub-Agent), in which the delegating agent signs a
-  DelegationAuthorization for the sub-agent.
+* `chainDepth` MUST be 0;
+* `maxDepth` MUST be 0 or greater; values greater than 0 are reserved for
+  a future multi-level profile and MUST NOT be interpreted as authorizing
+  delegation in this revision;
+* `chainDepth` MUST NOT exceed `maxDepth`;
+* a DelegationDepthControl extension with `chainDepth > 0` MUST be
+  rejected fail-closed.
 
-Each level of the chain produces an independent
-DelegationAuthorization signed by the delegator's private key, and
-capabilities are recursively intersected along the chain.  The per-hop
-requirement that a child grant stay within its parent is a containment
-check, not an intersection; the Capability Language Core [CLC] defines
-that relation and a fused chain check over it. Chain depth
-is carried in a DelegationDepthControl extension with chainDepth and
-maxDepth fields. In any chain, chainDepth MUST NOT exceed maxDepth.
-
-Chains deeper than 1 are not prohibited by this specification, but they
-are not recommended, and this revision does not define their semantics.
-For the strongest accountability, deployments SHOULD keep delegation to
-a single hop from the principal to the acting agent (chainDepth = 0):
-authority and responsibility then rest with one named party at a known
-depth.  A deployment that requires an intermediate delegator MAY use
-chainDepth > 1 (see the guardrails below), accepting one specific
-consequence: **responsibility boundaries blur as the chain grows**.
-Each intermediate agent acts under authority it received and then
-passes it on, so the legal status of the intermediate agents and the
-audit actor semantics become ambiguous; every additional level also
-expands the attack surface and grows the credential bundle.  A larger
-numeric depth limit (for example, the 255-level maximum in
-[AgentIdentity] or the depth-10 chains in [AIP]) is not treated as a
-feature.  Conformance targets the default profile (chainDepth = 0) and
-the depth-1 option.  Deeper chains are outside the scope of this
-revision; a future revision MAY define them only under the guardrails
-below.  The accountability model of this specification is anchored to
-the natural person at the top of the chain and is best preserved by a
-shallow chain.
+This revision does not define a parent-token commitment, holder-binding
+proof, delegator identity, or root-principal attribution field for
+multi-hop chains.  Consequently, depth-1 and deeper chains cannot be
+verified under this profile and are outside its scope.  Deployments that
+need offline, verifiable, attenuated delegation MUST use a carrier
+profile such as the Agent Delegation Chain specification [ASOR]
+(`par_hash` parent binding, principal invariance, monotonic attenuation
+and expiry, holder binding, and status-list machinery), or a future
+revision that defines the required fields and guardrails.  An AIC
+certificate or chain MUST NOT be described as conforming to [ASOR]
+without implementing that carrier profile.
 
 ### Guardrails for Future Multi-Level Chains
 
-A future revision that defines multi-level delegation (chainDepth
-> 1) MUST satisfy all of the following properties at every hop:
+A future revision that defines multi-level delegation (chainDepth > 0)
+MUST satisfy all of the following properties at every hop:
 
 * **Signed authorization per hop.**  Each hop MUST carry an
   independent DelegationAuthorization signed by the delegating
@@ -672,6 +654,9 @@ A future revision that defines multi-level delegation (chainDepth
   policy it carries) permits further delegation, and only within the
   scope it received; a hop MUST NOT expand scope or assert authority
   that its delegator never held.
+* **Parent commitment and holder binding.**  Each hop MUST commit to
+  the parent authorization (for example, by a parent hash) and MUST bind
+  the delegated key to the holder that presents it.
 * **Monotonic intersection.**  The capability set of each hop MUST
   be a subset of the effective capabilities of the preceding hop
   (C_eff = P_grants (AND) C_1 (AND) ... (AND) C_n).  The CA MUST
@@ -680,38 +665,20 @@ A future revision that defines multi-level delegation (chainDepth
   monotonically and MUST NOT exceed maxDepth.  The CA MUST refuse to
   issue a hop whose delegator already appears earlier in the same
   chain, and deployments SHOULD enforce a limit on credential-bundle
-  size (the reference implementation defaults to a maximum chain
-  length of 8).
+  size (recommended maximum: 8 certificates).
 * **Attribution to the root principal.**  Each hop MUST preserve the
-  root principalUid and the immediate delegator so that every
-  operation remains attributable to the natural or legal person at
-  the top of the chain; an intermediate agent is an executor for
-  the hops it did not itself authorize.
+  root principalUid and the immediate delegator in a separately
+  authenticated field so that every operation remains attributable to
+  the natural or legal person at the top of the chain; an intermediate
+  agent is an executor for the hops it did not itself authorize.
 * **Legal basis at each hop.**  Delegation by or through autonomous
   agents may raise questions of authority under applicable law.
-  Each hop SHOULD be traceable to a consenting responsible party;
-  deployments that cannot establish such a basis for every hop MUST
-  NOT use chains deeper than 1.
+  Each hop SHOULD be traceable to a consenting responsible party.
 
 Until a future revision defines multi-level delegation under these
-guardrails, deployments MUST NOT rely on semantics for chainDepth
-> 1 that are not specified in this document, and conformance is
-limited to the chainDepth = 0 profile and the chainDepth = 1 option.
-The reference implementation exercises whole-chain recursive
-verification, intersection, and depth/loop limits in its test suite;
-interop test vectors for multi-level chains are planned together
-with the future revision.
-
-This revision does not define a parent-token commitment, holder-binding
-proof, or revocation field in DelegationAuthorization.  Deployments that
-need offline, verifiable, attenuated delegation beyond this profile SHOULD
-use the carrier-level Agent Delegation Chain specification [ASOR]
-(`par_hash` parent binding, principal invariance, monotonic attenuation
-and expiry, holder binding, and status-list machinery).  AIC's
-DelegationAuthorization remains the principal-signed authorization evidence
-for the single-hop profile and the experimental depth-1 option; an AIC
-certificate or chain MUST NOT be described as conforming to [ASOR] without
-implementing that carrier profile.
+guardrails, deployments MUST NOT rely on any multi-level semantics not
+specified in this document.  Conformance is limited to the
+single-level profile (chainDepth = 0).
 
 # Certificate Profile (Data Model)
 
@@ -860,9 +827,11 @@ PrincipalUid ::= SEQUENCE {
     hashAlgo    [0] EXPLICIT AlgorithmIdentifier OPTIONAL
 }
 -- hashAlgo omitted defaults to SHA-256 (OID 2.16.840.1.101.3.4.2.1);
--- keyHash = hashAlgo(SPKI). Only hash algorithms with output length
--- not exceeding 64 bytes are supported (SHA-2/SHA-3 family, SM3,
--- BLAKE2/BLAKE3). keyHash length is determined by the algorithm.
+-- keyHash = hashAlgo(SPKI). Supported algorithms are SHA-256 (default),
+-- SHA-384, SHA-512, SHA3-256, SHA3-384, and SHA3-512.  The keyHash length
+-- MUST equal the declared algorithm's output length and MUST NOT exceed
+-- 64 bytes.  Unknown or unsupported hashAlgo MUST be rejected; SHA-1 MUST
+-- NOT be used.
 
 Capability ::= SEQUENCE {
     schemeId        UTF8String (SIZE(1..128)),
@@ -918,13 +887,11 @@ AgentKeyBinding ::= SEQUENCE {
     keyHash  OCTET STRING (SIZE(1..64)),
     hashAlgo [0] EXPLICIT AlgorithmIdentifier OPTIONAL
 }
--- Binds the DA to the agent's public key: keyHash = hashAlgo(SPKI DER),
+-- Binds the DA to the agent's public key: keyHash = SHA-256(SPKI DER),
 -- hashAlgo omitted defaults to SHA-256 (OID 2.16.840.1.101.3.4.2.1).
--- Only hash algorithms whose output does not exceed 64 octets are
--- supported (SHA-2/SHA-3 family, SM3, BLAKE2/BLAKE3); keyHash length
--- MUST equal the declared algorithm's output length. An unknown or
--- unsupported hashAlgo MUST be rejected (no silent fallback); SHA-1
--- MUST NOT be used.
+-- In this revision hashAlgo MUST be absent or SHA-256.  Other
+-- algorithms are not carried in the AIC extension separately from the
+-- TBS and MUST be rejected fail-closed; keyHash MUST be 32 octets.
 
 -- PrincipalAuthorization Extension (OID: 1.3.6.1.4.1.66257.1.2)
 -- Carried in the Principal's certificate.
@@ -970,10 +937,9 @@ ExtField ::= SEQUENCE {
 -- DelegationDepthControl carries the delegation chain depth.
 -- Placed in AIC extensions slot, OID 1.3.6.1.4.1.66257.1.1.4.
 -- chainDepth MUST NOT exceed maxDepth.
--- This revision defines semantics for chainDepth = 0 and chainDepth = 1
--- only.  Deeper chains are not refused, but they are outside the scope
--- of this specification; a deployment that uses them does so under its
--- own policy and cannot claim conformance for them.
+-- This revision defines semantics for chainDepth = 0 only.  An
+-- extension with chainDepth > 0 MUST be rejected fail-closed;
+-- multi-level delegation is outside the scope of this specification.
 
 id-ddc OBJECT IDENTIFIER ::= { id-aic 4 }
 DelegationDepthControl ::= SEQUENCE {
@@ -1010,7 +976,7 @@ AIC ::= {
         timestamp   "2026-08-18T00:00:00Z",
         nonce       <32-byte CSPRNG value>,
         signatureAlgorithm ecdsa-with-SHA256,
-        signatureValue <DER-encoded signature over DelegationAuthTBS>
+        signatureValue <DER-encoded ECDSA signature over DelegationAuthTBS; raw for Ed25519/ML-DSA/Composite ML-DSA>
     }
 }
 ~~~
@@ -1025,12 +991,24 @@ DelegationAuthTBS structure and varies per authorization.
 
 ## Field Definitions
 
+### version
+
+The `AIC.version` field is the AIC envelope and DelegationAuthorization
+version.  `1` is the legacy profile (X.509 AIC DA v1) and `2` is the
+current profile (X.509 AIC DA v2 with `agentKeyBinding`).  Newly issued
+AIC extensions MUST set `version` to 2, and the signed
+`DelegationAuthTBS.version` MUST equal `AIC.version`.  A verifier MUST
+reject a mismatch or any value other than 1 or 2.
+
 ### agentId
 
-The `agentId` field contains a globally unique identifier for the AI
-Agent instance. The identifier SHOULD be stable across certificate
-renewals for the same agent instance. Implementations MAY use UUIDs,
-URN-based identifiers, or DNS-anchored names.
+The `agentId` field contains an identifier for the AI Agent instance
+that is unique within the issuing trust domain. The identifier SHOULD be
+stable across certificate renewals for the same agent instance.
+Implementations MAY use UUIDs, URN-based identifiers, or DNS-anchored
+names. When a SPIFFE/WIMSE URI SAN is present, the full SAN URI is the
+authoritative workload identity and `agentId` is the local name defined
+in Relationship to WIMSE and SPIFFE.
 
 ### delegationMode
 
@@ -1075,14 +1053,16 @@ Where:
 * `keyHash` is the hash of the SubjectPublicKeyInfo (SPKI) of the
   principal's certificate computed with `hashAlgo`: `keyHash =
   hashAlgo(SPKI)`. The length is determined by the hash algorithm and
-  MUST NOT exceed 64 bytes (SHA-256 = 32 bytes, SHA-384 = 48 bytes,
-  SHA-512/SHA3-512 = 64 bytes, SM3 = 32 bytes). Using the SPKI hash
+  MUST NOT exceed 64 bytes (SHA-256/SHA3-256 = 32 bytes,
+  SHA-384/SHA3-384 = 48 bytes, SHA-512/SHA3-512 = 64 bytes). Using the SPKI hash
   rather than a certificate fingerprint allows principal certificate
   renewal without invalidating existing agent authorizations, provided
   the same key pair is used.
 * `hashAlgo` identifies the hash algorithm used for `keyHash`; when
-  omitted, SHA-256 (OID 2.16.840.1.101.3.4.2.1) is assumed. Only hash
-  algorithms with output length not exceeding 64 bytes are supported.
+  omitted, SHA-256 (OID 2.16.840.1.101.3.4.2.1) is assumed. Supported
+  algorithms are SHA-256, SHA-384, SHA-512, SHA3-256, SHA3-384, and
+  SHA3-512. An unknown or unsupported algorithm MUST be rejected with no
+  silent fallback; SHA-1 MUST NOT be used.
 
 The human-readable form `{realm}:{identifier}:{keyFingerprint}`
 (where keyFingerprint is the base64url encoding of keyHash per
@@ -1272,11 +1252,13 @@ version-dependent, and the version/validation matrix is normative:
   newly issued DelegationAuthorizations MUST be version 2;
 * any other `version` value MUST be rejected.
 
-A binding is *valid* when `keyHash` is 1-64 octets and its length
-equals the output length of the declared `hashAlgo` (SHA-256 when
-`[0]` is omitted); an unknown or unsupported `hashAlgo` MUST be
-rejected with no silent fallback, and SHA-1 MUST NOT be used. The
-binding ties the authorization to the agent's public key (SPKI hash),
+A binding is *valid* when `keyHash` is exactly 32 octets (SHA-256) and
+the effective `hashAlgo` is SHA-256 or omitted. Because the AIC
+extension does not carry the `agentKeyBinding` algorithm separately from
+the signed TBS, this revision permits only SHA-256; an explicit
+non-SHA-256 or otherwise unknown `hashAlgo` MUST be rejected with no
+silent fallback, and SHA-1 MUST NOT be used. The binding ties the
+authorization to the agent's public key (SPKI hash),
 so a valid DelegationAuthorization cannot be transplanted onto a
 different agent key; version-1 authorizations lack this binding and
 are accepted for verification only under the substitution mitigations
@@ -1456,16 +1438,16 @@ TLS handshake completion:
    * Use the principal's public key (identified by
      principalUid.keyHash) to verify `signatureValue`.
    * Cross-verify that hashAlgo(principal_cert.SPKI) equals
-     principalUid.keyHash (hashAlgo omitted means SHA-256).
+     principalUid.keyHash using `PrincipalUid.hashAlgo` (omitted means
+     SHA-256); reject unknown, unsupported, or SHA-1 algorithms.
    * Verify the version/validation matrix: `version = 1` requires
      `agentKeyBinding` to be absent (legacy-only, accepted under the
      substitution mitigations); `version = 2` requires a valid
      `agentKeyBinding`; any other version value MUST be rejected. When
-     the binding is present, cross-verify that
-     hashAlgo(agent_cert.SPKI) equals `agentKeyBinding.keyHash`
-     (hashAlgo omitted means SHA-256) and that the keyHash length
-     equals the declared algorithm's output length; an unknown or
-     unsupported hashAlgo MUST be rejected.
+     `version = 2`, reconstruct `agentKeyBinding` over
+     `agent_cert.SPKI` with SHA-256, verify `keyHash` is 32 octets and
+     equals that digest, and reject a non-SHA-256 or unknown effective
+     `hashAlgo` with no silent fallback.
    * Verify that the principal's certificate chain validates to the
      same configured trust anchor as the agent certificate chain;
      chains that terminate at different trust anchors MUST be
@@ -1511,13 +1493,10 @@ TLS handshake completion:
    * Verify that C_agent is a subset of P_grants (P (AND) C (AND) T).
 
 8. **Delegation Depth Check**: If a DelegationDepthControl extension
-   is present, verify that chainDepth does not exceed maxDepth. As a
-   best practice, deployments SHOULD prefer chains within the
-   recommended envelope (chainDepth <= 1). A chain with chainDepth >
-   1 is not refused by this specification, but its semantics are
-   outside the scope of this revision: a deployment that accepts one
-   relies on its own policy for the responsibility boundaries along
-   the chain.
+   is present, verify that chainDepth is 0 and does not exceed
+   maxDepth. A DelegationDepthControl with chainDepth > 0 MUST be
+   rejected fail-closed. Multi-level delegation is outside the scope of
+   this revision (see Delegation Depth).
 
 9. **Capability Evaluation**: For the capability required by the
    current request, route evaluation to the plugin registered for its
@@ -1838,9 +1817,11 @@ for newly issued AIC certificates and DelegationAuthorization
 signatures, and SHOULD prefer Composite ML-DSA during the transition.
 Verifier policy MUST be explicit about accepted algorithms; a verifier
 that requires post-quantum or hybrid signatures MUST reject
-classical-only signatures rather than fall back.  The key-binding hash
-(SHA-256 by default, with SHA-384 or SHA3-384 MAY) remains suitable
-for binding PQC SPKI values; SHA-1 MUST NOT be used.
+classical-only signatures rather than fall back.  The `principalUid`
+key-binding hash defaults to SHA-256; SHA-384, SHA-512, SHA3-256,
+SHA3-384, or SHA3-512 MAY be used when carried in
+`PrincipalUid.hashAlgo`.  The `agentKeyBinding` hash in this revision is
+SHA-256 only (see `AgentKeyBinding`); SHA-1 MUST NOT be used.
 
 ### Post-Quantum Deployment Profile
 
@@ -1848,8 +1829,12 @@ Deployments SHOULD select one explicit algorithm policy and MUST NOT
 negotiate it down silently:
 
 * **pqc-required**: accept only pure ML-DSA or Composite ML-DSA for
-  DelegationAuthorization signatures and PQC subject keys; reject
-  classical-only signatures fail-closed (downgrade protection).
+  every signature on the authorization path — the DelegationAuthorization
+  signature, the principal and agent certificate signatures, and all CA
+  signatures in their chains — and require every principal, agent, and
+  CA subject public key in those chains to be an ML-DSA or Composite
+  ML-DSA public key.  Any classical-only signature or subject key on that
+  path MUST be rejected fail-closed (downgrade protection).
 * **hybrid-preferred**: accept classical and PQC during the transition,
   prefer Composite ML-DSA or pure ML-DSA-65 for new issuance, and record
   the signature algorithm in audit records.
@@ -2019,7 +2004,8 @@ chains, so PQC certificates are currently used for issuance, parsing,
 application-layer verification, and evidence, while AIC-JWT bearer tokens
 with ML-DSA work end to end; the `aic-exec` local CA therefore allows
 ML-DSA only for bearer tokens and requires an ECDSA CA for `--mtls`.
-C/OpenSSL (`openaic`) and `pkcs7` do not yet implement PQC.  Java and .NET
+C/OpenSSL (`openaic`) implements ML-DSA and Composite ML-DSA in its
+development branch; `pkcs7` does not yet implement PQC.  Java and .NET
 rely on BouncyCastle, and .NET currently uses the 2.8 prerelease.
 
 Performance characteristics (informative; measured 2026-08-27 on an
@@ -2069,9 +2055,14 @@ following:
   the AIC extension's agentId is the agent name, corresponding to
   the final path segment of the SPIFFE ID; the full spiffe:// URI
   appears in the certificate SAN.  New issuance MUST use the
-  plain-name form in agentId.  Certificates issued by earlier
-  revisions that stored the full URI in agentId MAY be accepted for
-  backward compatibility, but a relying party MUST NOT treat the SAN
+  plain-name form in agentId.  A verifier that treats the certificate as
+  a SPIFFE identity MUST validate the SAN URI according to [SPIFFE],
+  derive its final path segment, and verify that it equals AIC.agentId; a
+  mismatch MUST be rejected fail-closed.  The full SAN URI remains
+  authoritative for trust-domain and allowlist checks.  Certificates
+  issued by earlier revisions that stored the full URI in agentId MAY be
+  accepted for backward compatibility only if the verifier verifies that
+  the full SAN URI equals agentId; a relying party MUST NOT treat the SAN
   URI and agentId as independent identities.
 
 * **Verification semantics by reference.**  This specification does
@@ -2203,13 +2194,13 @@ not an authorization grant.
 
 This specification has the following limitations:
 
-1. **Delegation depth**: This revision defines semantics for two depths
-   only: single-level delegation (Principal -> Agent, chainDepth = 0),
-   which is the default and the recommended configuration, and one
-   additional level (Principal -> Agent -> sub-Agent, chainDepth = 1).
-   Chains deeper than 1 are not refused by this specification, but they
-   are outside its scope: responsibility boundaries blur as the chain
-   grows, and conformance does not cover them.
+1. **Delegation depth**: This revision defines only single-level
+   delegation (Principal -> Agent, chainDepth = 0).  Multi-level chains,
+   including depth-1 chains (Principal -> Agent -> sub-Agent), are
+   outside its scope: this revision has no parent commitment, holder
+   binding, or separate delegator attribution field, and a verifier MUST
+   reject a DelegationDepthControl with chainDepth > 0.  Deployments that
+   need multi-level delegation require [ASOR] or a future revision.
 
 2. **No distributed state**: Multi-gateway deployments require
    out-of-band state synchronization (nonce cache, concurrency
@@ -2323,10 +2314,10 @@ draft-wei-aic-identity-cert-03 (2026-12-23):
   [WIMSE-ID], [WIMSE-CRED] and [WIMSE-WPT]: AIC is an authorization
   extension/carrier, not a WIC/WIT/WPT replacement; `agentId` is the local
   agent name and the full WIMSE/SPIFFE URI belongs in the SAN URI.
-* Clarified multi-level delegation boundaries: this revision has no
-  parent-token commitment or holder-binding field; deeper offline
-  attenuated chains use the carrier-level [ASOR] profile, and AIC DA
-  chains MUST NOT be described as conforming to [ASOR] without it.
+* Clarified that this revision has no parent-token commitment,
+  holder-binding field, or separate delegator field; multi-level chains
+  use the carrier-level [ASOR] profile, and AIC DA chains MUST NOT be
+  described as conforming to [ASOR] without it.
 * Added single-trust-domain/cross-domain scope, accountable
   operator/sponsor limitation, PQC transport limitation, revocation/
   risk-signal remediation guidance, and an informative Audit and Evidence
@@ -2339,6 +2330,16 @@ draft-wei-aic-identity-cert-03 (2026-12-23):
   hybrid-preferred / legacy-classical) aligned with NIST IR 8547, and
   explicit deployment-policy validation hooks in the reference
   implementation.
+* Restricted this revision to single-level delegation: `chainDepth`
+  MUST be 0 and `chainDepth > 0` MUST be rejected fail-closed;
+  multi-level chains require [ASOR] or a future profile with parent
+  commitment and holder binding.
+* Tightened the PQC deployment profile to cover all signatures and
+  subject keys on the authorization path; narrowed key-binding hash
+  algorithms to SHA-2/SHA-3 and made `agentKeyBinding` SHA-256 only;
+  added a normative SPIFFE SAN-to-agentId cross-check; corrected the
+  `signatureValue` encoding example; defined `AIC.version` and its
+  consistency with `DelegationAuthTBS.version`.
 
 draft-wei-aic-identity-cert-02 (2026-10-02):
 

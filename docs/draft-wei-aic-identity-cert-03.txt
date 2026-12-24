@@ -4,8 +4,8 @@
 
 Network Working Group                                             J. Wei
 Internet-Draft                                                Individual
-Intended status: Experimental                           23 December 2026
-Expires: 26 June 2027
+Intended status: Experimental                           24 December 2026
+Expires: 27 June 2027
 
 
        AI Agent Identity Certificate (AIC) Extension for X.509 v3
@@ -53,7 +53,7 @@ Status of This Memo
 
 
 
-Wei                       Expires 26 June 2027                  [Page 1]
+Wei                       Expires 27 June 2027                  [Page 1]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -68,7 +68,7 @@ Internet-Draft               AIC Certificate               December 2026
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 26 June 2027.
+   This Internet-Draft will expire on 27 June 2027.
 
 Copyright Notice
 
@@ -93,84 +93,85 @@ Table of Contents
      2.1.  Delegation Modes  . . . . . . . . . . . . . . . . . . . .  11
        2.1.1.  Security Envelope Model . . . . . . . . . . . . . . .  11
      2.2.  Permission Intersection . . . . . . . . . . . . . . . . .  12
-     2.3.  Multi-Level Delegation  . . . . . . . . . . . . . . . . .  12
+     2.3.  Delegation Depth  . . . . . . . . . . . . . . . . . . . .  12
        2.3.1.  Guardrails for Future Multi-Level Chains  . . . . . .  13
-   3.  Certificate Profile (Data Model)  . . . . . . . . . . . . . .  15
-   4.  AIC Extension Definition  . . . . . . . . . . . . . . . . . .  15
-     4.1.  OID Tree  . . . . . . . . . . . . . . . . . . . . . . . .  15
-     4.2.  Capability Glob Matching Syntax . . . . . . . . . . . . .  16
-     4.3.  ASN.1 Module  . . . . . . . . . . . . . . . . . . . . . .  17
-     4.4.  Example AIC Extension Encoding  . . . . . . . . . . . . .  21
-     4.5.  Field Definitions . . . . . . . . . . . . . . . . . . . .  22
-       4.5.1.  agentId . . . . . . . . . . . . . . . . . . . . . . .  22
-       4.5.2.  delegationMode  . . . . . . . . . . . . . . . . . . .  22
-       4.5.3.  principalUid  . . . . . . . . . . . . . . . . . . . .  22
-       4.5.4.  capabilities  . . . . . . . . . . . . . . . . . . . .  23
+   3.  Certificate Profile (Data Model)  . . . . . . . . . . . . . .  14
+   4.  AIC Extension Definition  . . . . . . . . . . . . . . . . . .  14
+     4.1.  OID Tree  . . . . . . . . . . . . . . . . . . . . . . . .  14
+     4.2.  Capability Glob Matching Syntax . . . . . . . . . . . . .  15
+     4.3.  ASN.1 Module  . . . . . . . . . . . . . . . . . . . . . .  16
+     4.4.  Example AIC Extension Encoding  . . . . . . . . . . . . .  20
+     4.5.  Field Definitions . . . . . . . . . . . . . . . . . . . .  21
+       4.5.1.  version . . . . . . . . . . . . . . . . . . . . . . .  21
+       4.5.2.  agentId . . . . . . . . . . . . . . . . . . . . . . .  21
+       4.5.3.  delegationMode  . . . . . . . . . . . . . . . . . . .  21
+       4.5.4.  principalUid  . . . . . . . . . . . . . . . . . . . .  22
 
 
 
-Wei                       Expires 26 June 2027                  [Page 2]
+Wei                       Expires 27 June 2027                  [Page 2]
 
 Internet-Draft               AIC Certificate               December 2026
 
 
-       4.5.5.  authorizationConstraints  . . . . . . . . . . . . . .  24
-       4.5.6.  delegationAuthorization . . . . . . . . . . . . . . .  25
-       4.5.7.  Post-Quantum Signature Algorithms . . . . . . . . . .  28
-       4.5.8.  Extensions and Extensibility  . . . . . . . . . . . .  29
-       4.5.9.  Certificate Size Constraints  . . . . . . . . . . . .  29
-       4.5.10. Capability Parameters Intersection  . . . . . . . . .  30
-   5.  Validation Procedure  . . . . . . . . . . . . . . . . . . . .  31
-     5.1.  Validation Pipeline . . . . . . . . . . . . . . . . . . .  31
-     5.2.  Offline Validation  . . . . . . . . . . . . . . . . . . .  34
-   6.  PrincipalAuthorization Extension  . . . . . . . . . . . . . .  34
-     6.1.  ASN.1 Definition  . . . . . . . . . . . . . . . . . . . .  34
-     6.2.  Principal Key Rotation  . . . . . . . . . . . . . . . . .  36
-   7.  Deployment Models . . . . . . . . . . . . . . . . . . . . . .  36
-     7.1.  Enterprise/Regulated Model  . . . . . . . . . . . . . . .  36
-     7.2.  Consumer/Individual Model . . . . . . . . . . . . . . . .  36
-     7.3.  Cross-Domain Scope  . . . . . . . . . . . . . . . . . . .  37
-   8.  Extensibility Framework . . . . . . . . . . . . . . . . . . .  37
-   9.  Privacy Considerations (GDPR / Right to Erasure)  . . . . . .  37
-   10. Security Considerations . . . . . . . . . . . . . . . . . . .  39
-     10.1.  Threat Model . . . . . . . . . . . . . . . . . . . . . .  39
-     10.2.  Threat Mitigations . . . . . . . . . . . . . . . . . . .  40
-     10.3.  Offline Validation Risks . . . . . . . . . . . . . . . .  40
-     10.4.  Authorization Constraint Integrity . . . . . . . . . . .  41
-     10.5.  Principal Key Hash Binding . . . . . . . . . . . . . . .  41
-     10.6.  Post-Quantum Migration . . . . . . . . . . . . . . . . .  41
-       10.6.1.  Post-Quantum Deployment Profile  . . . . . . . . . .  41
-   11. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  42
-     11.1.  Private Enterprise Number Assignment . . . . . . . . . .  42
+       4.5.5.  capabilities  . . . . . . . . . . . . . . . . . . . .  23
+       4.5.6.  authorizationConstraints  . . . . . . . . . . . . . .  23
+       4.5.7.  delegationAuthorization . . . . . . . . . . . . . . .  24
+       4.5.8.  Post-Quantum Signature Algorithms . . . . . . . . . .  27
+       4.5.9.  Extensions and Extensibility  . . . . . . . . . . . .  28
+       4.5.10. Certificate Size Constraints  . . . . . . . . . . . .  28
+       4.5.11. Capability Parameters Intersection  . . . . . . . . .  29
+   5.  Validation Procedure  . . . . . . . . . . . . . . . . . . . .  30
+     5.1.  Validation Pipeline . . . . . . . . . . . . . . . . . . .  30
+     5.2.  Offline Validation  . . . . . . . . . . . . . . . . . . .  33
+   6.  PrincipalAuthorization Extension  . . . . . . . . . . . . . .  33
+     6.1.  ASN.1 Definition  . . . . . . . . . . . . . . . . . . . .  33
+     6.2.  Principal Key Rotation  . . . . . . . . . . . . . . . . .  35
+   7.  Deployment Models . . . . . . . . . . . . . . . . . . . . . .  35
+     7.1.  Enterprise/Regulated Model  . . . . . . . . . . . . . . .  35
+     7.2.  Consumer/Individual Model . . . . . . . . . . . . . . . .  35
+     7.3.  Cross-Domain Scope  . . . . . . . . . . . . . . . . . . .  36
+   8.  Extensibility Framework . . . . . . . . . . . . . . . . . . .  36
+   9.  Privacy Considerations (GDPR / Right to Erasure)  . . . . . .  36
+   10. Security Considerations . . . . . . . . . . . . . . . . . . .  38
+     10.1.  Threat Model . . . . . . . . . . . . . . . . . . . . . .  38
+     10.2.  Threat Mitigations . . . . . . . . . . . . . . . . . . .  39
+     10.3.  Offline Validation Risks . . . . . . . . . . . . . . . .  39
+     10.4.  Authorization Constraint Integrity . . . . . . . . . . .  40
+     10.5.  Principal Key Hash Binding . . . . . . . . . . . . . . .  40
+     10.6.  Post-Quantum Migration . . . . . . . . . . . . . . . . .  40
+       10.6.1.  Post-Quantum Deployment Profile  . . . . . . . . . .  40
+   11. IANA Considerations . . . . . . . . . . . . . . . . . . . . .  41
+     11.1.  Private Enterprise Number Assignment . . . . . . . . . .  41
      11.2.  OID Registration . . . . . . . . . . . . . . . . . . . .  42
-     11.3.  Capability Scheme Registry . . . . . . . . . . . . . . .  43
-   12. Implementation Status . . . . . . . . . . . . . . . . . . . .  44
-   13. Interoperability  . . . . . . . . . . . . . . . . . . . . . .  46
-     13.1.  Relationship to WIMSE and SPIFFE . . . . . . . . . . . .  47
-     13.2.  Relationship to Standard X.509 Extensions  . . . . . . .  48
-       13.2.1.  Key Usage and Extended Key Usage . . . . . . . . . .  48
-       13.2.2.  Basic Constraints  . . . . . . . . . . . . . . . . .  48
-     13.3.  Interoperability Test Matrix . . . . . . . . . . . . . .  49
-     13.4.  TLS Integration  . . . . . . . . . . . . . . . . . . . .  49
-       13.4.1.  Handshake Requirements . . . . . . . . . . . . . . .  49
-       13.4.2.  TLS Alert Codes  . . . . . . . . . . . . . . . . . .  50
-   14. Audit and Evidence Binding  . . . . . . . . . . . . . . . . .  50
-   15. Limitations . . . . . . . . . . . . . . . . . . . . . . . . .  51
-   16. Appendix A.  Name Disambiguation  . . . . . . . . . . . . . .  52
-   17. Intellectual Property . . . . . . . . . . . . . . . . . . . .  54
-   18. Acknowledgments . . . . . . . . . . . . . . . . . . . . . . .  54
-   19. Change Log  . . . . . . . . . . . . . . . . . . . . . . . . .  54
-   20. References  . . . . . . . . . . . . . . . . . . . . . . . . .  57
-     20.1.  Normative References . . . . . . . . . . . . . . . . . .  57
+     11.3.  Capability Scheme Registry . . . . . . . . . . . . . . .  42
+   12. Implementation Status . . . . . . . . . . . . . . . . . . . .  43
+   13. Interoperability  . . . . . . . . . . . . . . . . . . . . . .  45
+     13.1.  Relationship to WIMSE and SPIFFE . . . . . . . . . . . .  46
+     13.2.  Relationship to Standard X.509 Extensions  . . . . . . .  47
+       13.2.1.  Key Usage and Extended Key Usage . . . . . . . . . .  47
+       13.2.2.  Basic Constraints  . . . . . . . . . . . . . . . . .  47
+     13.3.  Interoperability Test Matrix . . . . . . . . . . . . . .  48
+     13.4.  TLS Integration  . . . . . . . . . . . . . . . . . . . .  48
+       13.4.1.  Handshake Requirements . . . . . . . . . . . . . . .  48
+       13.4.2.  TLS Alert Codes  . . . . . . . . . . . . . . . . . .  49
+   14. Audit and Evidence Binding  . . . . . . . . . . . . . . . . .  49
+   15. Limitations . . . . . . . . . . . . . . . . . . . . . . . . .  50
+   16. Appendix A.  Name Disambiguation  . . . . . . . . . . . . . .  51
+   17. Intellectual Property . . . . . . . . . . . . . . . . . . . .  53
+   18. Acknowledgments . . . . . . . . . . . . . . . . . . . . . . .  53
+   19. Change Log  . . . . . . . . . . . . . . . . . . . . . . . . .  53
+   20. References  . . . . . . . . . . . . . . . . . . . . . . . . .  56
 
 
 
-Wei                       Expires 26 June 2027                  [Page 3]
+Wei                       Expires 27 June 2027                  [Page 3]
 
 Internet-Draft               AIC Certificate               December 2026
 
 
-     20.2.  Informative References . . . . . . . . . . . . . . . . .  58
+     20.1.  Normative References . . . . . . . . . . . . . . . . . .  56
+     20.2.  Informative References . . . . . . . . . . . . . . . . .  57
    Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .  60
 
 1.  Introduction
@@ -215,16 +216,19 @@ Internet-Draft               AIC Certificate               December 2026
 
    AIC is designed to complement existing identity infrastructure:
 
-   *  *SPIFFE/WIMSE* identifies workloads via SAN URIs.  AIC adds
-      capability containers, principal binding, and session control on
-      top of workload identity.
 
 
 
-Wei                       Expires 26 June 2027                  [Page 4]
+
+
+Wei                       Expires 27 June 2027                  [Page 4]
 
 Internet-Draft               AIC Certificate               December 2026
 
+
+   *  *SPIFFE/WIMSE* identifies workloads via SAN URIs.  AIC adds
+      capability containers, principal binding, and session control on
+      top of workload identity.
 
    *  *OAuth 2.0 and JWT-based authorization* ([RFC6749]) provides
       online token exchange.  AIC enables offline authorization
@@ -268,19 +272,19 @@ Internet-Draft               AIC Certificate               December 2026
    recommended deployment patterns and gateway behavior.  These are not
    required for AIC compliance but represent best practices.
 
-   *Informative (Reference):* The Implementation Status section
-   describes a reference implementation.  These are provided as
-   implementation guidance and interoperability examples.
 
 
 
 
 
-
-Wei                       Expires 26 June 2027                  [Page 5]
+Wei                       Expires 27 June 2027                  [Page 5]
 
 Internet-Draft               AIC Certificate               December 2026
 
+
+   *Informative (Reference):* The Implementation Status section
+   describes a reference implementation.  These are provided as
+   implementation guidance and interoperability examples.
 
    The core normative content intentionally separates cryptographic
    delegation from authorization semantics: AIC defines the
@@ -329,11 +333,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-
-
-
-
-Wei                       Expires 26 June 2027                  [Page 6]
+Wei                       Expires 27 June 2027                  [Page 6]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -389,7 +389,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                  [Page 7]
+Wei                       Expires 27 June 2027                  [Page 7]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -445,7 +445,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                  [Page 8]
+Wei                       Expires 27 June 2027                  [Page 8]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -501,7 +501,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                  [Page 9]
+Wei                       Expires 27 June 2027                  [Page 9]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -557,7 +557,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 10]
+Wei                       Expires 27 June 2027                 [Page 10]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -613,7 +613,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 11]
+Wei                       Expires 27 June 2027                 [Page 11]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -649,67 +649,47 @@ Internet-Draft               AIC Certificate               December 2026
    the authorization model defined by this specification and MUST NOT be
    confused with the P (AND) C authorization intersection.
 
-2.3.  Multi-Level Delegation
+2.3.  Delegation Depth
 
    Single-level delegation (Principal -> Agent, chainDepth = 0) is the
-   default and recommended deployment mode.  A delegation chain of depth
-   1 (Principal -> Agent -> sub-Agent, chainDepth = 1) MAY be supported
-   when a deployment requires it, in which case the delegating agent
-   signs a DelegationAuthorization for the sub-agent:
+   only delegation profile defined by this revision.  The chain depth is
+   carried in a DelegationDepthControl extension with chainDepth and
+   maxDepth fields.  In this revision:
 
-   *  *chainDepth = 0 (default)*: direct delegation from the principal
-      to the agent (Principal -> Agent).
+   *  chainDepth MUST be 0;
 
-   *  *chainDepth = 1 (optional)*: one additional level (Principal ->
-      Agent -> sub-Agent), in which the delegating agent signs a
-      DelegationAuthorization for the sub-agent.
+   *  maxDepth MUST be 0 or greater; values greater than 0 are reserved
+      for a future multi-level profile and MUST NOT be interpreted as
+      authorizing delegation in this revision;
+
+   *  chainDepth MUST NOT exceed maxDepth;
+
+   *  a DelegationDepthControl extension with chainDepth > 0 MUST be
+      rejected fail-closed.
 
 
 
-
-
-
-Wei                       Expires 26 June 2027                 [Page 12]
+Wei                       Expires 27 June 2027                 [Page 12]
 
 Internet-Draft               AIC Certificate               December 2026
 
 
-   Each level of the chain produces an independent
-   DelegationAuthorization signed by the delegator's private key, and
-   capabilities are recursively intersected along the chain.  The per-
-   hop requirement that a child grant stay within its parent is a
-   containment check, not an intersection; the Capability Language Core
-   [CLC] defines that relation and a fused chain check over it.  Chain
-   depth is carried in a DelegationDepthControl extension with
-   chainDepth and maxDepth fields.  In any chain, chainDepth MUST NOT
-   exceed maxDepth.
-
-   Chains deeper than 1 are not prohibited by this specification, but
-   they are not recommended, and this revision does not define their
-   semantics.  For the strongest accountability, deployments SHOULD keep
-   delegation to a single hop from the principal to the acting agent
-   (chainDepth = 0): authority and responsibility then rest with one
-   named party at a known depth.  A deployment that requires an
-   intermediate delegator MAY use chainDepth > 1 (see the guardrails
-   below), accepting one specific consequence: *responsibility
-   boundaries blur as the chain grows*. Each intermediate agent acts
-   under authority it received and then passes it on, so the legal
-   status of the intermediate agents and the audit actor semantics
-   become ambiguous; every additional level also expands the attack
-   surface and grows the credential bundle.  A larger numeric depth
-   limit (for example, the 255-level maximum in [AgentIdentity] or the
-   depth-10 chains in [AIP]) is not treated as a feature.  Conformance
-   targets the default profile (chainDepth = 0) and the depth-1 option.
-   Deeper chains are outside the scope of this revision; a future
-   revision MAY define them only under the guardrails below.  The
-   accountability model of this specification is anchored to the natural
-   person at the top of the chain and is best preserved by a shallow
-   chain.
+   This revision does not define a parent-token commitment, holder-
+   binding proof, delegator identity, or root-principal attribution
+   field for multi-hop chains.  Consequently, depth-1 and deeper chains
+   cannot be verified under this profile and are outside its scope.
+   Deployments that need offline, verifiable, attenuated delegation MUST
+   use a carrier profile such as the Agent Delegation Chain
+   specification [ASOR] (par_hash parent binding, principal invariance,
+   monotonic attenuation and expiry, holder binding, and status-list
+   machinery), or a future revision that defines the required fields and
+   guardrails.  An AIC certificate or chain MUST NOT be described as
+   conforming to [ASOR] without implementing that carrier profile.
 
 2.3.1.  Guardrails for Future Multi-Level Chains
 
    A future revision that defines multi-level delegation (chainDepth >
-   1) MUST satisfy all of the following properties at every hop:
+   0) MUST satisfy all of the following properties at every hop:
 
    *  *Signed authorization per hop.* Each hop MUST carry an independent
       DelegationAuthorization signed by the delegating entity's private
@@ -719,16 +699,9 @@ Internet-Draft               AIC Certificate               December 2026
       received; a hop MUST NOT expand scope or assert authority that its
       delegator never held.
 
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 13]
-
-Internet-Draft               AIC Certificate               December 2026
-
+   *  *Parent commitment and holder binding.* Each hop MUST commit to
+      the parent authorization (for example, by a parent hash) and MUST
+      bind the delegated key to the holder that presents it.
 
    *  *Monotonic intersection.* The capability set of each hop MUST be a
       subset of the effective capabilities of the preceding hop (C_eff =
@@ -739,52 +712,32 @@ Internet-Draft               AIC Certificate               December 2026
       monotonically and MUST NOT exceed maxDepth.  The CA MUST refuse to
       issue a hop whose delegator already appears earlier in the same
       chain, and deployments SHOULD enforce a limit on credential-bundle
-      size (the reference implementation defaults to a maximum chain
-      length of 8).
+      size (recommended maximum: 8 certificates).
 
    *  *Attribution to the root principal.* Each hop MUST preserve the
-      root principalUid and the immediate delegator so that every
-      operation remains attributable to the natural or legal person at
-      the top of the chain; an intermediate agent is an executor for the
-      hops it did not itself authorize.
-
-   *  *Legal basis at each hop.* Delegation by or through autonomous
-      agents may raise questions of authority under applicable law.
-      Each hop SHOULD be traceable to a consenting responsible party;
-      deployments that cannot establish such a basis for every hop MUST
-      NOT use chains deeper than 1.
-
-   Until a future revision defines multi-level delegation under these
-   guardrails, deployments MUST NOT rely on semantics for chainDepth > 1
-   that are not specified in this document, and conformance is limited
-   to the chainDepth = 0 profile and the chainDepth = 1 option.  The
-   reference implementation exercises whole-chain recursive
-   verification, intersection, and depth/loop limits in its test suite;
-   interop test vectors for multi-level chains are planned together with
-   the future revision.
-
-   This revision does not define a parent-token commitment, holder-
-   binding proof, or revocation field in DelegationAuthorization.
-   Deployments that need offline, verifiable, attenuated delegation
-   beyond this profile SHOULD use the carrier-level Agent Delegation
-   Chain specification [ASOR] (par_hash parent binding, principal
-   invariance, monotonic attenuation and expiry, holder binding, and
-   status-list machinery).  AIC's DelegationAuthorization remains the
-   principal-signed authorization evidence for the single-hop profile
-   and the experimental depth-1 option; an AIC certificate or chain MUST
-   NOT be described as conforming to [ASOR] without implementing that
-   carrier profile.
+      root principalUid and the immediate delegator in a separately
+      authenticated field so that every operation remains attributable
+      to the natural or legal person at the top of the chain; an
+      intermediate agent is an executor for the hops it did not itself
+      authorize.
 
 
 
 
 
-
-
-Wei                       Expires 26 June 2027                 [Page 14]
+Wei                       Expires 27 June 2027                 [Page 13]
 
 Internet-Draft               AIC Certificate               December 2026
 
+
+   *  *Legal basis at each hop.* Delegation by or through autonomous
+      agents may raise questions of authority under applicable law.
+      Each hop SHOULD be traceable to a consenting responsible party.
+
+   Until a future revision defines multi-level delegation under these
+   guardrails, deployments MUST NOT rely on any multi-level semantics
+   not specified in this document.  Conformance is limited to the
+   single-level profile (chainDepth = 0).
 
 3.  Certificate Profile (Data Model)
 
@@ -828,16 +781,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-
-
-
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 15]
+Wei                       Expires 27 June 2027                 [Page 14]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -893,7 +837,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 16]
+Wei                       Expires 27 June 2027                 [Page 15]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -949,7 +893,7 @@ IMPORTS
 
 
 
-Wei                       Expires 26 June 2027                 [Page 17]
+Wei                       Expires 27 June 2027                 [Page 16]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -994,22 +938,24 @@ PrincipalUid ::= SEQUENCE {
     hashAlgo    [0] EXPLICIT AlgorithmIdentifier OPTIONAL
 }
 -- hashAlgo omitted defaults to SHA-256 (OID 2.16.840.1.101.3.4.2.1);
--- keyHash = hashAlgo(SPKI). Only hash algorithms with output length
--- not exceeding 64 bytes are supported (SHA-2/SHA-3 family, SM3,
--- BLAKE2/BLAKE3). keyHash length is determined by the algorithm.
+-- keyHash = hashAlgo(SPKI). Supported algorithms are SHA-256 (default),
+-- SHA-384, SHA-512, SHA3-256, SHA3-384, and SHA3-512.  The keyHash length
+-- MUST equal the declared algorithm's output length and MUST NOT exceed
+-- 64 bytes.  Unknown or unsupported hashAlgo MUST be rejected; SHA-1 MUST
+-- NOT be used.
 
 Capability ::= SEQUENCE {
     schemeId        UTF8String (SIZE(1..128)),
-    capabilityId    UTF8String (SIZE(1..256)),
-    parameters      [0] EXPLICIT OCTET STRING (SIZE(0..4096)) OPTIONAL
 
 
 
-Wei                       Expires 26 June 2027                 [Page 18]
+Wei                       Expires 27 June 2027                 [Page 17]
 
 Internet-Draft               AIC Certificate               December 2026
 
 
+    capabilityId    UTF8String (SIZE(1..256)),
+    parameters      [0] EXPLICIT OCTET STRING (SIZE(0..4096)) OPTIONAL
 }
 
 -- Reason for delegation authorization (mandatory in
@@ -1056,25 +1002,23 @@ DelegationAuthTBS ::= SEQUENCE {
 --   any other version value: rejected.
 -- Newly issued DAs MUST be version 2.
 
-AgentKeyBinding ::= SEQUENCE {
-    keyHash  OCTET STRING (SIZE(1..64)),
 
 
 
-Wei                       Expires 26 June 2027                 [Page 19]
+Wei                       Expires 27 June 2027                 [Page 18]
 
 Internet-Draft               AIC Certificate               December 2026
 
 
+AgentKeyBinding ::= SEQUENCE {
+    keyHash  OCTET STRING (SIZE(1..64)),
     hashAlgo [0] EXPLICIT AlgorithmIdentifier OPTIONAL
 }
--- Binds the DA to the agent's public key: keyHash = hashAlgo(SPKI DER),
+-- Binds the DA to the agent's public key: keyHash = SHA-256(SPKI DER),
 -- hashAlgo omitted defaults to SHA-256 (OID 2.16.840.1.101.3.4.2.1).
--- Only hash algorithms whose output does not exceed 64 octets are
--- supported (SHA-2/SHA-3 family, SM3, BLAKE2/BLAKE3); keyHash length
--- MUST equal the declared algorithm's output length. An unknown or
--- unsupported hashAlgo MUST be rejected (no silent fallback); SHA-1
--- MUST NOT be used.
+-- In this revision hashAlgo MUST be absent or SHA-256.  Other
+-- algorithms are not carried in the AIC extension separately from the
+-- TBS and MUST be rejected fail-closed; keyHash MUST be 32 octets.
 
 -- PrincipalAuthorization Extension (OID: 1.3.6.1.4.1.66257.1.2)
 -- Carried in the Principal's certificate.
@@ -1117,7 +1061,7 @@ ExtField ::= SEQUENCE {
 
 
 
-Wei                       Expires 26 June 2027                 [Page 20]
+Wei                       Expires 27 June 2027                 [Page 19]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -1128,10 +1072,9 @@ Internet-Draft               AIC Certificate               December 2026
 -- DelegationDepthControl carries the delegation chain depth.
 -- Placed in AIC extensions slot, OID 1.3.6.1.4.1.66257.1.1.4.
 -- chainDepth MUST NOT exceed maxDepth.
--- This revision defines semantics for chainDepth = 0 and chainDepth = 1
--- only.  Deeper chains are not refused, but they are outside the scope
--- of this specification; a deployment that uses them does so under its
--- own policy and cannot claim conformance for them.
+-- This revision defines semantics for chainDepth = 0 only.  An
+-- extension with chainDepth > 0 MUST be rejected fail-closed;
+-- multi-level delegation is outside the scope of this specification.
 
 id-ddc OBJECT IDENTIFIER ::= { id-aic 4 }
 DelegationDepthControl ::= SEQUENCE {
@@ -1147,33 +1090,34 @@ END
    agentId "agent-1", a principal identified as "zhangsan" in the
    "corp.com" realm, and a single HTTP capability:
 
-   AIC ::= {
-       agentId         "agent-1",
-       principalUid    {
-           realm       "corp.com",
-           identifier  "zhangsan",
-           keyHash     <32-byte hash of the principal's SPKI>
-       },
-       capabilities    {
-           { schemeId "http", capabilityId "GET:/api/v1/users" }
-       },
-       delegationAuthorization {
-           reason      {
-               reasonCode  "SCHEDULED_MAINTENANCE",
-               description "temporary maintenance window"
-           },
-           requestedLifetime 3600,
-           timestamp   "2026-08-18T00:00:00Z",
-           nonce       <32-byte CSPRNG value>,
-           signatureAlgorithm ecdsa-with-SHA256,
-           signatureValue <DER-encoded signature over DelegationAuthTBS>
-       }
-   }
+AIC ::= {
+    agentId         "agent-1",
+    principalUid    {
+        realm       "corp.com",
+        identifier  "zhangsan",
+        keyHash     <32-byte hash of the principal's SPKI>
+    },
+    capabilities    {
+        { schemeId "http", capabilityId "GET:/api/v1/users" }
+    },
+    delegationAuthorization {
+        reason      {
+            reasonCode  "SCHEDULED_MAINTENANCE",
+            description "temporary maintenance window"
+        },
+        requestedLifetime 3600,
+        timestamp   "2026-08-18T00:00:00Z",
+        nonce       <32-byte CSPRNG value>,
+        signatureAlgorithm ecdsa-with-SHA256,
+        signatureValue <DER-encoded ECDSA signature over DelegationAuthTBS; raw for Ed25519/ML-DSA/Composite ML-DSA>
+    }
+}
 
 
 
 
-Wei                       Expires 26 June 2027                 [Page 21]
+
+Wei                       Expires 27 June 2027                 [Page 20]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -1188,14 +1132,26 @@ Internet-Draft               AIC Certificate               December 2026
 
 4.5.  Field Definitions
 
-4.5.1.  agentId
+4.5.1.  version
 
-   The agentId field contains a globally unique identifier for the AI
-   Agent instance.  The identifier SHOULD be stable across certificate
-   renewals for the same agent instance.  Implementations MAY use UUIDs,
-   URN-based identifiers, or DNS-anchored names.
+   The AIC.version field is the AIC envelope and DelegationAuthorization
+   version.  1 is the legacy profile (X.509 AIC DA v1) and 2 is the
+   current profile (X.509 AIC DA v2 with agentKeyBinding).  Newly issued
+   AIC extensions MUST set version to 2, and the signed
+   DelegationAuthTBS.version MUST equal AIC.version.  A verifier MUST
+   reject a mismatch or any value other than 1 or 2.
 
-4.5.2.  delegationMode
+4.5.2.  agentId
+
+   The agentId field contains an identifier for the AI Agent instance
+   that is unique within the issuing trust domain.  The identifier
+   SHOULD be stable across certificate renewals for the same agent
+   instance.  Implementations MAY use UUIDs, URN-based identifiers, or
+   DNS-anchored names.  When a SPIFFE/WIMSE URI SAN is present, the full
+   SAN URI is the authoritative workload identity and agentId is the
+   local name defined in Relationship to WIMSE and SPIFFE.
+
+4.5.3.  delegationMode
 
    The delegationMode field defines the protocol-defined relationship
    between the Agent and its Principal for attribution and authorization
@@ -1212,7 +1168,17 @@ Internet-Draft               AIC Certificate               December 2026
       delegation (allowedMode=representativeAllowed in
       PrincipalAuthorization.delegationPolicy).
 
-4.5.3.  principalUid
+
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 21]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
+4.5.4.  principalUid
 
    The principalUid field identifies the natural person or
    organizational entity that authorizes the Agent's actions.  It is
@@ -1226,14 +1192,6 @@ Internet-Draft               AIC Certificate               December 2026
        hashAlgo    [0] EXPLICIT AlgorithmIdentifier OPTIONAL
    }
 
-
-
-
-Wei                       Expires 26 June 2027                 [Page 22]
-
-Internet-Draft               AIC Certificate               December 2026
-
-
    Where:
 
    *  realm is a globally unique namespace (e.g., an organization
@@ -1245,16 +1203,17 @@ Internet-Draft               AIC Certificate               December 2026
    *  keyHash is the hash of the SubjectPublicKeyInfo (SPKI) of the
       principal's certificate computed with hashAlgo: keyHash =
       hashAlgo(SPKI).  The length is determined by the hash algorithm
-      and MUST NOT exceed 64 bytes (SHA-256 = 32 bytes, SHA-384 = 48
-      bytes, SHA-512/SHA3-512 = 64 bytes, SM3 = 32 bytes).  Using the
+      and MUST NOT exceed 64 bytes (SHA-256/SHA3-256 = 32 bytes, SHA-
+      384/SHA3-384 = 48 bytes, SHA-512/SHA3-512 = 64 bytes).  Using the
       SPKI hash rather than a certificate fingerprint allows principal
       certificate renewal without invalidating existing agent
       authorizations, provided the same key pair is used.
 
    *  hashAlgo identifies the hash algorithm used for keyHash; when
-      omitted, SHA-256 (OID 2.16.840.1.101.3.4.2.1) is assumed.  Only
-      hash algorithms with output length not exceeding 64 bytes are
-      supported.
+      omitted, SHA-256 (OID 2.16.840.1.101.3.4.2.1) is assumed.
+      Supported algorithms are SHA-256, SHA-384, SHA-512, SHA3-256,
+      SHA3-384, and SHA3-512.  An unknown or unsupported algorithm MUST
+      be rejected with no silent fallback; SHA-1 MUST NOT be used.
 
    The human-readable form {realm}:{identifier}:{keyFingerprint} (where
    keyFingerprint is the base64url encoding of keyHash per [RFC4648]
@@ -1268,7 +1227,14 @@ Internet-Draft               AIC Certificate               December 2026
    revocation decisions remain based on keyHash and certificate chain
    validation.
 
-4.5.4.  capabilities
+
+
+Wei                       Expires 27 June 2027                 [Page 22]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
+4.5.5.  capabilities
 
    The capabilities field is a pure container -- this specification
    defines only the encoding of capabilities, not their semantics.
@@ -1279,16 +1245,6 @@ Internet-Draft               AIC Certificate               December 2026
    rule that an unknown scheme is refused.  Each capability entry is
    identified by a schemeId that indicates the governing scheme, a
    capabilityId within that scheme, and OPTIONAL parameters.
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 23]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    The capabilityId field supports wildcard characters for glob-based
    matching: * matches a single path segment (no colon), ** matches
@@ -1301,7 +1257,7 @@ Internet-Draft               AIC Certificate               December 2026
    certificate that are not relevant to the current request do not
    affect the decision.
 
-4.5.5.  authorizationConstraints
+4.5.6.  authorizationConstraints
 
    The authorizationConstraints field (OPTIONAL) defines authorization
    boundary conditions for the Agent.  Each constraint reuses the
@@ -1327,6 +1283,13 @@ Internet-Draft               AIC Certificate               December 2026
 
                                  Table 4
 
+
+
+Wei                       Expires 27 June 2027                 [Page 23]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    Constraint semantics MUST define the reference clock, time scale,
    timezone interpretation, boundary conditions, and behavior under
    clock uncertainty (e.g., for time-window).
@@ -1337,14 +1300,6 @@ Internet-Draft               AIC Certificate               December 2026
    limited to 512 bytes.  Unknown constraint types are logged as audit
    warnings and ignored by default (forward-compatible); strict
    rejection behavior may be configured by the deployment.
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 24]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    Design principle: authorizationConstraints carry boundary conditions
    determined by the authorizing party, varying per-principal, and
@@ -1374,10 +1329,22 @@ Internet-Draft               AIC Certificate               December 2026
    limit the execution behavior.  Both are checked independently during
    validation.
 
-4.5.6.  delegationAuthorization
+4.5.7.  delegationAuthorization
 
    The delegationAuthorization field provides cryptographic evidence
    that the principal has authorized this Agent.  It contains:
+
+
+
+
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 24]
+
+Internet-Draft               AIC Certificate               December 2026
+
 
    DelegationAuthorization ::= SEQUENCE {
        reason              Reason,
@@ -1394,13 +1361,6 @@ Internet-Draft               AIC Certificate               December 2026
    signatureAlgorithm precedes signatureValue in the Certificate
    structure, enabling parsers to determine the algorithm before reading
    the signature bytes.  They MUST NOT be merged into a nested SEQUENCE.
-
-
-
-Wei                       Expires 26 June 2027                 [Page 25]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    *  reason (mandatory): The reason for this delegation, carried both
       here and in DelegationAuthTBS (where it is covered by the
@@ -1435,28 +1395,15 @@ Internet-Draft               AIC Certificate               December 2026
       DSA, and Composite ML-DSA it is the raw signature byte string
       defined by the respective algorithm specification.
 
-   The principal's private key signs the DER encoding of the following
-   DelegationAuthTBS structure:
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 26]
+Wei                       Expires 27 June 2027                 [Page 25]
 
 Internet-Draft               AIC Certificate               December 2026
 
+
+   The principal's private key signs the DER encoding of the following
+   DelegationAuthTBS structure:
 
    DelegationAuthTBS ::= SEQUENCE {
        version                  INTEGER { v1(1), v2(2) } DEFAULT v1,
@@ -1496,23 +1443,25 @@ Internet-Draft               AIC Certificate               December 2026
 
    *  any other version value MUST be rejected.
 
-   A binding is _valid_ when keyHash is 1-64 octets and its length
-   equals the output length of the declared hashAlgo (SHA-256 when [0]
-   is omitted); an unknown or unsupported hashAlgo MUST be rejected with
-   no silent fallback, and SHA-1 MUST NOT be used.  The binding ties the
+   A binding is _valid_ when keyHash is exactly 32 octets (SHA-256) and
+   the effective hashAlgo is SHA-256 or omitted.  Because the AIC
+   extension does not carry the agentKeyBinding algorithm separately
+   from the signed TBS, this revision permits only SHA-256; an explicit
+   non-SHA-256 or otherwise unknown hashAlgo MUST be rejected with no
+   silent fallback, and SHA-1 MUST NOT be used.  The binding ties the
    authorization to the agent's public key (SPKI hash), so a valid
+
+
+
+Wei                       Expires 27 June 2027                 [Page 26]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    DelegationAuthorization cannot be transplanted onto a different agent
    key; version-1 authorizations lack this binding and are accepted for
    verification only under the substitution mitigations described in the
    Security Considerations.
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 27]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    The JWT counterpart in [AIC-JWT] numbers the DA claim set with a
    historical offset: X.509 AIC DA v1 corresponds to AIC-JWT da.ver=2,
@@ -1521,7 +1470,7 @@ Internet-Draft               AIC Certificate               December 2026
    and MUST NOT be accepted without it; a JWT da.ver=2 MUST NOT carry
    that binding.
 
-4.5.7.  Post-Quantum Signature Algorithms
+4.5.8.  Post-Quantum Signature Algorithms
 
    This revision adds post-quantum signature algorithms for
    delegationAuthorization.signatureAlgorithm following [RFC9881] and
@@ -1556,20 +1505,21 @@ Internet-Draft               AIC Certificate               December 2026
    *  ML-DSA-65 is the RECOMMENDED default.  ML-DSA-44 and ML-DSA-87 MAY
       be used according to the deployment's security policy.
 
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 27]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    *Composite ML-DSA.* The Composite ML-DSA algorithms defined in
    [RFC10073] MAY be used for hybrid post-quantum/classical signatures.
    The OID, public-key encoding, signature encoding, pre-hash function,
    prefix, and label are as defined in [RFC10073];
    AlgorithmIdentifier.parameters MUST be absent.  A Composite ML-DSA
    signature is valid only if BOTH the ML-DSA component and the
-
-
-
-Wei                       Expires 26 June 2027                 [Page 28]
-
-Internet-Draft               AIC Certificate               December 2026
-
-
    traditional component verify.  Implementations MUST NOT accept a
    partial signature or either component alone.  Deployments SHOULD use
    Composite ML-DSA during the transition to protect against a break in
@@ -1585,7 +1535,7 @@ Internet-Draft               AIC Certificate               December 2026
    KEM keys are for key establishment rather than AIC identity or
    DelegationAuthorization signatures.
 
-4.5.8.  Extensions and Extensibility
+4.5.9.  Extensions and Extensibility
 
    The extensions field in AIC provides an extensibility mechanism for
    vendor-specific and user-specific metadata, analogous to X.509 v3
@@ -1601,7 +1551,7 @@ Internet-Draft               AIC Certificate               December 2026
    *  Unknown extensions with critical = FALSE (default) MAY be silently
       ignored.
 
-4.5.9.  Certificate Size Constraints
+4.5.10.  Certificate Size Constraints
 
    Certificates MUST observe the following size limits:
 
@@ -1611,20 +1561,19 @@ Internet-Draft               AIC Certificate               December 2026
       CRYPTO_BUFFER_EXCEEDED limit of the QUIC stacks used by the
       reference implementation; exceeding it fails the handshake.
 
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 28]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    *  Handshake certificate (AIC lightweight): 8 KB recommended, 16 KB
       hard limit.  Used for mTLS/DTLS/QUIC handshake.  In dual-
       certificate deployments it contains agentId + principalUid +
       delegationMode
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 29]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
       -  DelegationAuthorization, plus at least one capability entry
          (the AIC capability set MUST NOT be empty; see Section 4.5.4).
@@ -1657,7 +1606,7 @@ Internet-Draft               AIC Certificate               December 2026
    attacks; typical deployments carry far fewer entries, and deployments
    SHOULD keep the capability set as small as practical.
 
-4.5.10.  Capability Parameters Intersection
+4.5.11.  Capability Parameters Intersection
 
    When matching capabilities across P_grants and C_agent, parameter
    intersection follows these rules:
@@ -1669,18 +1618,15 @@ Internet-Draft               AIC Certificate               December 2026
    *  Otherwise, C_agent.parameters are used in full (agent-specified
       values within principal-defined boundaries).
 
-   Examples:
 
 
 
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 30]
+Wei                       Expires 27 June 2027                 [Page 29]
 
 Internet-Draft               AIC Certificate               December 2026
 
+
+   Examples:
 
        +===============+===============+===========================+
        | P_grants      | C_agent       | Result                    |
@@ -1731,9 +1677,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-
-
-Wei                       Expires 26 June 2027                 [Page 31]
+Wei                       Expires 27 June 2027                 [Page 30]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -1748,17 +1692,18 @@ Internet-Draft               AIC Certificate               December 2026
            principalUid.keyHash) to verify signatureValue.
 
         *  Cross-verify that hashAlgo(principal_cert.SPKI) equals
-           principalUid.keyHash (hashAlgo omitted means SHA-256).
+           principalUid.keyHash using PrincipalUid.hashAlgo (omitted
+           means SHA-256); reject unknown, unsupported, or SHA-1
+           algorithms.
 
         *  Verify the version/validation matrix: version = 1 requires
            agentKeyBinding to be absent (legacy-only, accepted under the
            substitution mitigations); version = 2 requires a valid
            agentKeyBinding; any other version value MUST be rejected.
-           When the binding is present, cross-verify that
-           hashAlgo(agent_cert.SPKI) equals agentKeyBinding.keyHash
-           (hashAlgo omitted means SHA-256) and that the keyHash length
-           equals the declared algorithm's output length; an unknown or
-           unsupported hashAlgo MUST be rejected.
+           When version = 2, reconstruct agentKeyBinding over
+           agent_cert.SPKI with SHA-256, verify keyHash is 32 octets and
+           equals that digest, and reject a non-SHA-256 or unknown
+           effective hashAlgo with no silent fallback.
 
         *  Verify that the principal's certificate chain validates to
            the same configured trust anchor as the agent certificate
@@ -1788,8 +1733,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-
-Wei                       Expires 26 June 2027                 [Page 32]
+Wei                       Expires 27 June 2027                 [Page 31]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -1819,13 +1763,10 @@ Internet-Draft               AIC Certificate               December 2026
            T).
 
    8.   *Delegation Depth Check*: If a DelegationDepthControl extension
-        is present, verify that chainDepth does not exceed maxDepth.  As
-        a best practice, deployments SHOULD prefer chains within the
-        recommended envelope (chainDepth <= 1).  A chain with chainDepth
-        > 1 is not refused by this specification, but its semantics are
-        outside the scope of this revision: a deployment that accepts
-        one relies on its own policy for the responsibility boundaries
-        along the chain.
+        is present, verify that chainDepth is 0 and does not exceed
+        maxDepth.  A DelegationDepthControl with chainDepth > 0 MUST be
+        rejected fail-closed.  Multi-level delegation is outside the
+        scope of this revision (see Delegation Depth).
 
    9.   *Capability Evaluation*: For the capability required by the
         current request, route evaluation to the plugin registered for
@@ -1845,7 +1786,10 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 33]
+
+
+
+Wei                       Expires 27 June 2027                 [Page 32]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -1901,7 +1845,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 34]
+Wei                       Expires 27 June 2027                 [Page 33]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -1957,7 +1901,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 35]
+Wei                       Expires 27 June 2027                 [Page 34]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2013,7 +1957,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 36]
+Wei                       Expires 27 June 2027                 [Page 35]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2069,7 +2013,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 37]
+Wei                       Expires 27 June 2027                 [Page 36]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2125,7 +2069,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 38]
+Wei                       Expires 27 June 2027                 [Page 37]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2181,7 +2125,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 39]
+Wei                       Expires 27 June 2027                 [Page 38]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2237,7 +2181,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 40]
+Wei                       Expires 27 June 2027                 [Page 39]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2280,9 +2224,11 @@ Internet-Draft               AIC Certificate               December 2026
    signatures, and SHOULD prefer Composite ML-DSA during the transition.
    Verifier policy MUST be explicit about accepted algorithms; a
    verifier that requires post-quantum or hybrid signatures MUST reject
-   classical-only signatures rather than fall back.  The key-binding
-   hash (SHA-256 by default, with SHA-384 or SHA3-384 MAY) remains
-   suitable for binding PQC SPKI values; SHA-1 MUST NOT be used.
+   classical-only signatures rather than fall back.  The principalUid
+   key-binding hash defaults to SHA-256; SHA-384, SHA-512, SHA3-256,
+   SHA3-384, or SHA3-512 MAY be used when carried in
+   PrincipalUid.hashAlgo.  The agentKeyBinding hash in this revision is
+   SHA-256 only (see AgentKeyBinding); SHA-1 MUST NOT be used.
 
 10.6.1.  Post-Quantum Deployment Profile
 
@@ -2291,16 +2237,19 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-
-
-Wei                       Expires 26 June 2027                 [Page 41]
+Wei                       Expires 27 June 2027                 [Page 40]
 
 Internet-Draft               AIC Certificate               December 2026
 
 
    *  *pqc-required*: accept only pure ML-DSA or Composite ML-DSA for
-      DelegationAuthorization signatures and PQC subject keys; reject
-      classical-only signatures fail-closed (downgrade protection).
+      every signature on the authorization path — the
+      DelegationAuthorization signature, the principal and agent
+      certificate signatures, and all CA signatures in their chains —
+      and require every principal, agent, and CA subject public key in
+      those chains to be an ML-DSA or Composite ML-DSA public key.  Any
+      classical-only signature or subject key on that path MUST be
+      rejected fail-closed (downgrade protection).
 
    *  *hybrid-preferred*: accept classical and PQC during the
       transition, prefer Composite ML-DSA or pure ML-DSA-65 for new
@@ -2339,20 +2288,22 @@ Internet-Draft               AIC Certificate               December 2026
 
    1.3.6.1.4.1.66257
 
+
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 41]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
 11.2.  OID Registration
 
    The following OIDs are defined in this document:
 
    1.3.6.1.4.1.66257.1.1:  AIC Extension (Section AIC Extension
       Definition)
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 42]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    1.3.6.1.4.1.66257.1.2:  PrincipalAuthorization Extension
       (Section PrincipalAuthorization)
@@ -2398,14 +2349,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 43]
+Wei                       Expires 27 June 2027                 [Page 42]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2461,7 +2405,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 44]
+Wei                       Expires 27 June 2027                 [Page 43]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2517,7 +2461,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 45]
+Wei                       Expires 27 June 2027                 [Page 44]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2535,8 +2479,9 @@ Internet-Draft               AIC Certificate               December 2026
    application-layer verification, and evidence, while AIC-JWT bearer
    tokens with ML-DSA work end to end; the aic-exec local CA therefore
    allows ML-DSA only for bearer tokens and requires an ECDSA CA for
-   --mtls.  C/OpenSSL (openaic) and pkcs7 do not yet implement PQC.
-   Java and .NET rely on BouncyCastle, and .NET currently uses the 2.8
+   --mtls.  C/OpenSSL (openaic) implements ML-DSA and Composite ML-DSA
+   in its development branch; pkcs7 does not yet implement PQC.  Java
+   and .NET rely on BouncyCastle, and .NET currently uses the 2.8
    prerelease.
 
    Performance characteristics (informative; measured 2026-08-27 on an
@@ -2572,8 +2517,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-
-Wei                       Expires 26 June 2027                 [Page 46]
+Wei                       Expires 27 June 2027                 [Page 45]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2607,10 +2551,16 @@ Internet-Draft               AIC Certificate               December 2026
       AIC extension's agentId is the agent name, corresponding to the
       final path segment of the SPIFFE ID; the full spiffe:// URI
       appears in the certificate SAN.  New issuance MUST use the plain-
-      name form in agentId.  Certificates issued by earlier revisions
-      that stored the full URI in agentId MAY be accepted for backward
-      compatibility, but a relying party MUST NOT treat the SAN URI and
-      agentId as independent identities.
+      name form in agentId.  A verifier that treats the certificate as a
+      SPIFFE identity MUST validate the SAN URI according to [SPIFFE],
+      derive its final path segment, and verify that it equals
+      AIC.agentId; a mismatch MUST be rejected fail-closed.  The full
+      SAN URI remains authoritative for trust-domain and allowlist
+      checks.  Certificates issued by earlier revisions that stored the
+      full URI in agentId MAY be accepted for backward compatibility
+      only if the verifier verifies that the full SAN URI equals
+      agentId; a relying party MUST NOT treat the SAN URI and agentId as
+      independent identities.
 
    *  *Verification semantics by reference.* This specification does not
       redefine SPIFFE ID syntax or validation.  A verifier that enforces
@@ -2620,20 +2570,20 @@ Internet-Draft               AIC Certificate               December 2026
       absent, malformed, outside the allowed trust domain, or outside
       the allowlist.
 
+
+
+
+Wei                       Expires 27 June 2027                 [Page 46]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    *  *Renewal continuity.* SPIFFE/SPIRE-style workloads commonly rotate
       short-lived SVIDs.  AIC anchors identity to the subject public key
       via principalUid.keyHash rather than to the certificate
       fingerprint (see Principal Key Rotation).  A renewal that reuses
       the same key pair therefore preserves every reference to that key:
       the agent keeps its identity, and credentials, delegations and
-
-
-
-Wei                       Expires 26 June 2027                 [Page 47]
-
-Internet-Draft               AIC Certificate               December 2026
-
-
       audit records that name it by keyHash continue to resolve.  What
       does not carry over automatically is the certificate itself.  Re-
       issuance is a fresh authorization event: it MUST be backed by a
@@ -2679,13 +2629,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 48]
+Wei                       Expires 27 June 2027                 [Page 47]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2741,7 +2685,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 49]
+Wei                       Expires 27 June 2027                 [Page 48]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2797,7 +2741,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 50]
+Wei                       Expires 27 June 2027                 [Page 49]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2823,14 +2767,14 @@ Internet-Draft               AIC Certificate               December 2026
 
    This specification has the following limitations:
 
-   1.  *Delegation depth*: This revision defines semantics for two
-       depths only: single-level delegation (Principal -> Agent,
-       chainDepth = 0), which is the default and the recommended
-       configuration, and one additional level (Principal -> Agent ->
-       sub-Agent, chainDepth = 1).  Chains deeper than 1 are not refused
-       by this specification, but they are outside its scope:
-       responsibility boundaries blur as the chain grows, and
-       conformance does not cover them.
+   1.  *Delegation depth*: This revision defines only single-level
+       delegation (Principal -> Agent, chainDepth = 0).  Multi-level
+       chains, including depth-1 chains (Principal -> Agent -> sub-
+       Agent), are outside its scope: this revision has no parent
+       commitment, holder binding, or separate delegator attribution
+       field, and a verifier MUST reject a DelegationDepthControl with
+       chainDepth > 0.  Deployments that need multi-level delegation
+       require [ASOR] or a future revision.
 
    2.  *No distributed state*: Multi-gateway deployments require out-of-
        band state synchronization (nonce cache, concurrency tracking).
@@ -2853,7 +2797,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 51]
+Wei                       Expires 27 June 2027                 [Page 50]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2909,7 +2853,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 52]
+Wei                       Expires 27 June 2027                 [Page 51]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -2965,7 +2909,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 53]
+Wei                       Expires 27 June 2027                 [Page 52]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -3021,7 +2965,7 @@ Internet-Draft               AIC Certificate               December 2026
 
 
 
-Wei                       Expires 26 June 2027                 [Page 54]
+Wei                       Expires 27 June 2027                 [Page 53]
 
 Internet-Draft               AIC Certificate               December 2026
 
@@ -3036,10 +2980,10 @@ Internet-Draft               AIC Certificate               December 2026
       agentId is the local agent name and the full WIMSE/SPIFFE URI
       belongs in the SAN URI.
 
-   *  Clarified multi-level delegation boundaries: this revision has no
-      parent-token commitment or holder-binding field; deeper offline
-      attenuated chains use the carrier-level [ASOR] profile, and AIC DA
-      chains MUST NOT be described as conforming to [ASOR] without it.
+   *  Clarified that this revision has no parent-token commitment,
+      holder-binding field, or separate delegator field; multi-level
+      chains use the carrier-level [ASOR] profile, and AIC DA chains
+      MUST NOT be described as conforming to [ASOR] without it.
 
    *  Added single-trust-domain/cross-domain scope, accountable
       operator/sponsor limitation, PQC transport limitation, revocation/
@@ -3056,11 +3000,31 @@ Internet-Draft               AIC Certificate               December 2026
       explicit deployment-policy validation hooks in the reference
       implementation.
 
+   *  Restricted this revision to single-level delegation: chainDepth
+      MUST be 0 and chainDepth > 0 MUST be rejected fail-closed; multi-
+      level chains require [ASOR] or a future profile with parent
+      commitment and holder binding.
+
+   *  Tightened the PQC deployment profile to cover all signatures and
+      subject keys on the authorization path; narrowed key-binding hash
+      algorithms to SHA-2/SHA-3 and made agentKeyBinding SHA-256 only;
+      added a normative SPIFFE SAN-to-agentId cross-check; corrected the
+      signatureValue encoding example; defined AIC.version and its
+      consistency with DelegationAuthTBS.version.
+
    draft-wei-aic-identity-cert-02 (2026-10-02):
 
    *  Added Appendix A (Name Disambiguation): distinguishes this AIC
       from AgentIdentity/CyberSecAI, AIP (Singla), OpenA2A AIP (Fane),
       and DAAP.
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 54]
+
+Internet-Draft               AIC Certificate               December 2026
+
 
    *  Corrected and expanded Related Work: the Singla AIP is now cited
       under its own name (previously mislabeled "OpenA2A"); added the
@@ -3074,14 +3038,6 @@ Internet-Draft               AIC Certificate               December 2026
       0 and 1, and deeper chains are outside its scope.  Responsibility
       boundaries blur as the chain grows (the legal status of
       intermediate agents and the audit actor semantics become
-
-
-
-Wei                       Expires 26 June 2027                 [Page 55]
-
-Internet-Draft               AIC Certificate               December 2026
-
-
       ambiguous).  Guardrails for a future revision are stated: per-hop
       signed authorization, monotonic intersection, bounded depth and
       loop prevention, root-principal attribution, and legal basis at
@@ -3118,6 +3074,14 @@ Internet-Draft               AIC Certificate               December 2026
       version values rejected) and a verifier check that cross-verifies
       hashAlgo(agent certificate SPKI) against the binding.
 
+
+
+
+Wei                       Expires 27 June 2027                 [Page 55]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    *  Documented the version mapping to the AIC-JWT profile: X.509 AIC
       DA v1 corresponds to AIC-JWT da.ver=2, and X.509 DA v2 to
       da.ver=3; a da.ver=3 token must carry the equivalent
@@ -3130,14 +3094,6 @@ Internet-Draft               AIC Certificate               December 2026
    *  Refreshed the Implementation Status: current release numbers for
       the reference stack, tests re-run on 2026-10-02, the EMILIA
       crossing profile now reproducing all twenty of its cases, SPIFFE
-
-
-
-Wei                       Expires 26 June 2027                 [Page 56]
-
-Internet-Draft               AIC Certificate               December 2026
-
-
       byte-level conformance, and the three published implementations of
       the capability language ([CLC]). draft-wei-aic-identity-cert-01
       (2026-08-30):
@@ -3173,6 +3129,15 @@ Internet-Draft               AIC Certificate               December 2026
               DOI 10.17487/RFC2119, March 1997,
               <https://www.rfc-editor.org/info/rfc2119>.
 
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 56]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    [RFC8174]  Leiba, B., "Ambiguity of Uppercase vs Lowercase in RFC
               2119 Key Words", BCP 14, RFC 8174, DOI 10.17487/RFC8174,
               May 2017, <https://www.rfc-editor.org/info/rfc8174>.
@@ -3185,14 +3150,6 @@ Internet-Draft               AIC Certificate               December 2026
               Public Key Infrastructure Using X.509 (PKIX)", RFC 5912,
               DOI 10.17487/RFC5912, June 2010,
               <https://www.rfc-editor.org/info/rfc5912>.
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 57]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    [RFC6960]  Santesson, S., Myers, M., Ankney, R., Malpani, A.,
               Galperin, S., and C. Adams, "X.509 Internet Public Key
@@ -3228,6 +3185,15 @@ Internet-Draft               AIC Certificate               December 2026
               RFC 7942, DOI 10.17487/RFC7942, July 2016,
               <https://www.rfc-editor.org/info/rfc7942>.
 
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 57]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    [RFC9846]  Rescorla, E., "The Transport Layer Security (TLS) Protocol
               Version 1.3", RFC 9846, DOI 10.17487/RFC9846, July 2026,
               <https://www.rfc-editor.org/info/rfc9846>.
@@ -3242,13 +3208,6 @@ Internet-Draft               AIC Certificate               December 2026
               Attribute Certificate Profile for Authorization",
               RFC 5755, DOI 10.17487/RFC5755, January 2010,
               <https://www.rfc-editor.org/info/rfc5755>.
-
-
-
-Wei                       Expires 26 June 2027                 [Page 58]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    [SPIFFE]   SPIFFE Community, "SPIFFE Standard", May 2022,
               <https://github.com/spiffe/spiffe/blob/main/standards/
@@ -3283,6 +3242,14 @@ Internet-Draft               AIC Certificate               December 2026
               2026, <https://datatracker.ietf.org/doc/draft-fane-
               opena2a-aip/>.
 
+
+
+
+Wei                       Expires 27 June 2027                 [Page 58]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    [CapabilityBound]
               Zhou, Z., "Governing Dynamic Capabilities: Cryptographic
               Binding and Reproducibility Verification for AI Agent Tool
@@ -3295,16 +3262,6 @@ Internet-Draft               AIC Certificate               December 2026
    [CLC]      Wei, J., "Capability Language Core", September 2026,
               <https://datatracker.ietf.org/doc/draft-wei-capability-
               language-core/>.
-
-
-
-
-
-
-Wei                       Expires 26 June 2027                 [Page 59]
-
-Internet-Draft               AIC Certificate               December 2026
-
 
    [WIMSE-AIMS]
               Kasselman, P., Lombardo, J., Rosomakho, Y., Campbell, B.,
@@ -3339,6 +3296,16 @@ Internet-Draft               AIC Certificate               December 2026
               OAuth", December 2026, <https://datatracker.ietf.org/doc/
               draft-pandey-agent-identity/>.
 
+
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 59]
+
+Internet-Draft               AIC Certificate               December 2026
+
+
    [NIST-IR-8547]
               NIST, "Transition to Post-Quantum Cryptography Standards",
               October 2026, <https://csrc.nist.gov/pubs/ir/8547/final>.
@@ -3357,4 +3324,37 @@ Author's Address
 
 
 
-Wei                       Expires 26 June 2027                 [Page 60]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Wei                       Expires 27 June 2027                 [Page 60]

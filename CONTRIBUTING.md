@@ -18,13 +18,14 @@ go test ./...
 go vet ./...
 ```
 
-The module has zero external dependencies; the standard library
-suffices.
+The module uses the Go standard library plus Cloudflare CIRCL for
+ML-DSA (FIPS 204). Keep new cryptographic primitives on vetted
+implementations rather than adding hand-written ones.
 
 ## Code Style
 
 - Run `gofmt` on all changed files.
-- Keep the zero-dependency constraint: no new external imports.
+- Keep new cryptographic primitives on vetted implementations (Go standard library or Cloudflare CIRCL); do not hand-write primitives.
 - All exported identifiers need a doc comment.
 - Tests are required for new behavior. The project values boundary
   tests and round-trip (encode/decode) tests.

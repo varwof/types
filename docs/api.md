@@ -1,6 +1,6 @@
 # types API Reference
 
-> Package: `pki` | Module: `github.com/varwof/types` | Zero external dependencies
+> Package: `pki` | Module: `github.com/varwof/types` | Go standard library plus Cloudflare CIRCL for ML-DSA (FIPS 204)
 
 ## Exported Types
 
@@ -117,8 +117,44 @@ type DelegationAuthTBS struct {
     RequestedLifetime        int            `asn1:"default:0"`
     Timestamp                time.Time      `asn1:"generalized"`
     Nonce                    []byte         `asn1:"octet"`
+    AgentKeyBinding          AgentKeyBinding `asn1:"optional,omitempty,explicit,tag:1"`
 }
 ```
+
+### AgentKeyBinding
+
+DA version 2 binding to the agent public key, carried as the trailing
+`[1] EXPLICIT` field of `DelegationAuthTBS`.
+
+```go
+type AgentKeyBinding struct {
+    KeyHash  []byte              `asn1:"octet"`
+    HashAlgo AlgorithmIdentifier `asn1:"optional,omitempty,explicit,tag:0"`
+}
+```
+
+| Method/Function | Signature | Description |
+|---|---|---|
+| `HashAlgoOID` | `func (b AgentKeyBinding) HashAlgoOID() asn1.ObjectIdentifier` | Returns the declared hash OID (effective SHA-256 only when absent for legacy inspection; v2 validation requires explicit SHA-256) |
+| `IsZero` | `func (b AgentKeyBinding) IsZero() bool` | Reports whether the binding is absent |
+| `MakeAgentKeyBinding` | `func MakeAgentKeyBinding(algo asn1.ObjectIdentifier, spkiDER []byte) (AgentKeyBinding, error)` | Computes the SPKI digest and constructs a binding; `nil`/empty selects SHA-256 explicitly |
+| `ValidateAgentKeyBinding` | `func ValidateAgentKeyBinding(b AgentKeyBinding) error` | Requires explicit SHA-256 and a 32-byte `keyHash`; omission, other algorithms, and SHA-1 fail closed |
+
+### DelegationDepthControl
+
+Value of the AIC extension `OIDDelegationDepthControl` (`.1.1.4`).
+This revision supports single-level delegation only: `chainDepth` MUST be
+0; `chainDepth > 0` is rejected fail-closed.
+
+```go
+type DelegationDepthControl struct {
+    ChainDepth int
+    MaxDepth   int
+}
+```
+
+`ValidateAIC` parses and validates this extension automatically; it can
+also be called directly with `ValidateDelegationDepthControl(aic)`.
 
 ### DelegationMode
 
@@ -289,7 +325,91 @@ type ResourceScope struct { ... }     // Resource scope
 | `ValidateAIC` | `func ValidateAIC(aic *AIC) error` | Validates all AIC field constraints (v1.7.1) |
 | `ValidatePrincipalAuthorization` | `func ValidatePrincipalAuthorization(pa *PrincipalAuthorization) error` | Validates PrincipalAuthorization field constraints |
 | `ValidatePrincipalUidKeyHash` | `func ValidatePrincipalUidKeyHash(pu PrincipalUid) error` | Validates that keyHash length matches the declared hash algorithm |
+| `ValidateAgentKeyBinding` | `func ValidateAgentKeyBinding(b AgentKeyBinding) error` | Validates DA v2 agent-key binding (explicit SHA-256, 32-byte keyHash) |
+| `ValidateDelegationAuthTBSVersion` | `func ValidateDelegationAuthTBSVersion(tbs *DelegationAuthTBS) error` | Enforces DA v1/v2 binding presence matrix |
+| `ValidateDelegationDepthControl` | `func ValidateDelegationDepthControl(aic *AIC) error` | Rejects multi-level delegation (`chainDepth > 0`) |
+| `ValidateSPIFFEAgentIDMapping` | `func ValidateSPIFFEAgentIDMapping(spiffeID, agentID string) error` | Enforces AIC `agentId` = final SPIFFE SAN path segment (or legacy full-URI form) |
 | `ValidateMaxConcurrentParam` | `func ValidateMaxConcurrentParam(raw []byte) error` | Validates the max-concurrent constraint parameter |
+
+### PQC and deployment policy
+
+| Function/Type | Signature | Description |
+|---|---|---|
+| `AlgorithmPolicy` | `type AlgorithmPolicy struct { RequirePQC bool }` | Deployment-side algorithm policy |
+| `IsPQCSignatureOID` | `func IsPQCSignatureOID(oid asn1.ObjectIdentifier) bool` | True for pure ML-DSA or Composite ML-DSA signature OIDs |
+| `IsPQCPublicKey` | `func IsPQCPublicKey(pub crypto.PublicKey) bool` | True for pure ML-DSA or Composite ML-DSA public keys |
+| `ValidateAICPolicy` | `func ValidateAICPolicy(aic *AIC, policy AlgorithmPolicy) error` | Checks the DelegationAuthorization signature OID |
+| `ValidateCertificatePolicy` | `func ValidateCertificatePolicy(cert *x509.Certificate, policy AlgorithmPolicy) error` | Checks the certificate outer signature and subject key |
+| `ValidateAICPolicyWithCertificates` | `func ValidateAICPolicyWithCertificates(aic *AIC, certs []*x509.Certificate, policy AlgorithmPolicy) error` | Checks DA signature plus all supplied certificate signatures/subject keys |
+
+With `RequirePQC: true`, the `pqc-required` profile accepts only pure
+ML-DSA (RFC 9881) or Composite ML-DSA (RFC 10073) on the checked path and
+rejects classical-only components fail-closed.
+
+### PQC keys and signatures
+
+| Function | Signature | Description |
+|---|---|---|
+| `MLDSANameFromOID` | `func MLDSANameFromOID(oid asn1.ObjectIdentifier) (string, bool)` | OID → `ML-DSA-44/65/87` name |
+| `MLDSAOIDFromName` | `func MLDSAOIDFromName(name string) (asn1.ObjectIdentifier, bool)` | Name → RFC 9881 OID |
+| `IsMLDSAOID` | `func IsMLDSAOID(oid asn1.ObjectIdentifier) bool` | Checks pure ML-DSA OIDs |
+| `MLDSASignatureSize` | `func MLDSASignatureSize(oid asn1.ObjectIdentifier) (int, bool)` | Raw signature size (2420/3309/4627 bytes) |
+| `MLDSAPublicKeySize` | `func MLDSAPublicKeySize(oid asn1.ObjectIdentifier) (int, bool)` | Raw public-key size |
+| `MLDSAGenerateKey` | `func MLDSAGenerateKey(name string) (crypto.Signer, error)` | Generates a pure ML-DSA key via CIRCL |
+| `MLDSANewKeyFromSeed` | `func MLDSANewKeyFromSeed(name string, seed []byte) (crypto.Signer, error)` | Derives a key from a 32-byte seed |
+| `MLDSAPublicKeyInfo` | `func MLDSAPublicKeyInfo(pub crypto.PublicKey) (string, []byte, error)` | Algorithm name and raw public key |
+| `ParseMLDSAPublicKey` | `func ParseMLDSAPublicKey(name string, raw []byte) (crypto.PublicKey, error)` | Parses raw FIPS 204 public key bytes |
+| `MLDSASign` / `MLDSASignWithContext` | `func MLDSASign(...)` / `func MLDSASignWithContext(...)` | Signs with pure ML-DSA; context defaults to empty |
+| `MLDSAVerify` / `MLDSAVerifyWithContext` | `func MLDSAVerify(...)` / `func MLDSAVerifyWithContext(...)` | Verifies pure ML-DSA signatures |
+| `MarshalMLDSAPublicKeySPKI` | `func MarshalMLDSAPublicKeySPKI(pub crypto.PublicKey) ([]byte, error)` | SPKI DER with absent AlgorithmIdentifier parameters |
+| `ParseMLDSAPublicKeySPKI` | `func ParseMLDSAPublicKeySPKI(spkiDER []byte) (crypto.PublicKey, error)` | Parses RFC 9881 SPKI DER |
+| `ValidateMLDSASignatureAlgorithm` | `func ValidateMLDSASignatureAlgorithm(ai AlgorithmIdentifier) error` | Rejects non-absent parameters for ML-DSA |
+
+### Composite ML-DSA
+
+| Function/Type | Description |
+|---|---|
+| `CompositeMLDSANameFromOID` / `CompositeMLDSAOIDFromName` / `IsCompositeMLDSAOID` | OID/name conversion and classification for RFC 10073 |
+| `CompositeMLDSASupported` | Reports whether an instantiation is implemented (16 of 18; brainpool variants return false) |
+| `CompositeMLDSALabel` | Returns the RFC 10073 signature label |
+| `ValidateCompositeMLDSASignatureAlgorithm` | Requires absent AlgorithmIdentifier parameters |
+| `CompositePublicKey` / `CompositePrivateKey` | Key types with `Algorithm()`, `Equal()`, `MarshalBinary()` |
+| `NewCompositeMLDSAKey` / `GenerateCompositeMLDSAKey` | Construct from component signers or generate fresh components |
+| `ParseCompositeMLDSAPublicKey` / `ParseCompositePrivateKey` | Parse the RFC 10073 component encoding |
+| `CompositeMLDSASign` / `CompositeMLDSASignWithContext` | Produce component-concatenated raw signatures |
+| `CompositeMLDSAVerify` / `CompositeMLDSAVerifyWithContext` | Verify both components; partial signatures fail |
+| `MarshalCompositeMLDSAPublicKeySPKI` / `ParseCompositeMLDSAPublicKeySPKI` | SPKI helpers for Composite ML-DSA keys |
+
+### Certificate, CSR, and key helpers
+
+| Function | Description |
+|---|---|
+| `CreateCertificate` | Creates X.509 certificates with classical or PQC signing keys (ML-DSA/Composite) |
+| `CreateCertificateRequest` / `ParseCertificateRequest` / `CheckCertificateRequestSignature` | PQC-aware CSR creation, parsing, and signature verification |
+| `CertificateSignatureAlgorithm` / `CertificateSignatureOID` / `IsPQCCertificate` | Reads outer signature metadata, including OIDs unknown to `crypto/x509` |
+| `CheckSignatureFrom` / `CheckSignature` | Verifies PQC certificate signatures with issuer/key and parent constraints |
+| `VerifyCertificateChain` | Verifies a chain with explicit roots/intermediates, supporting PQC signatures |
+| `CertPoolContainsExactly` | Checks a parsed certificate against an explicit trust anchor pool |
+| `CertificatePublicKey` / `SPKIDER` / `MarshalPublicKeySPKI` | PQC-aware SPKI/public-key extraction and encoding |
+| `VerifyPQCSignature` | Dispatches DA/certificate signature verification for ML-DSA/Composite (handled=false for classical OIDs) |
+| `MarshalPrivateKeyPKCS8` / `ParsePrivateKeyPKCS8` / `MarshalPrivateKeyPEM` / `ParsePrivateKeyPEM` | PKCS#8/PEM persistence for classical and PQC private keys |
+
+### Sub-package `aicjwt` (PQC and PoP)
+
+- `AllowedAlgs` includes `ES256/384/512`, `RS256/384/512`,
+  `PS256/384/512`, `Ed25519`/`EdDSA`, and ML-DSA JOSE
+  `ML-DSA-44/65/87`; Composite JOSE algorithms are rejected.
+- `JWK` supports `AKP` ML-DSA public keys (`alg`, `pub`), with `priv` as a
+  32-byte seed on private JWKs and RFC 7638 thumbprints over
+  `alg`/`kty`/`pub`.
+- `VerifyOptions` includes `PresenterKey` (proof-of-possession),
+  `AllowUnconstrainedBearer` (explicit opt-in for unconstrained bearer
+  mode), and `RequirePQC` (outer and DA JWTs must use ML-DSA).
+- `Validate` enforces `cnf` proof-of-possession by default and rejects
+  `chain_depth > 0`; `ValidateDA` requires explicit `sha-256` for
+  `agent_key_binding` and `da.ver=3` requires a presenter key.
+- `SupportedHashAlgs` supports `sha-256`, `sha-384`, `sha-512`,
+  `sha3-256`, `sha3-384`, `sha3-512`, and `jkt` (JWK thumbprint).
 
 ### Capability Matching
 
@@ -312,13 +432,6 @@ type ResourceScope struct { ... }     // Resource scope
 | `SupportedHashAlgos` | `func SupportedHashAlgos() []string` | Returns the list of computable algorithm names |
 | `SigAlgoToOID` | `func SigAlgoToOID(algo x509.SignatureAlgorithm) AlgorithmIdentifier` | x509 signature algorithm → AlgorithmIdentifier |
 
-### SM3 National Standard Hash
-
-| Function | Signature | Description |
-|------|------|------|
-| `NewSM3` | `func NewSM3() hash.Hash` | Returns an SM3 hash.Hash instance (GB/T 32905-2016) |
-| `SM3Sum` | `func SM3Sum(data []byte) [32]byte` | Convenience function that returns the SM3 digest |
-
 ## OID Constants
 
 ### AIC Tree
@@ -328,7 +441,7 @@ type ResourceScope struct { ... }     // Resource scope
 | `OIDAIC` | `1.3.6.1.4.1.66257.1.1` | AIC root |
 | `OIDAICAgentIdentity` | `1.3.6.1.4.1.66257.1.1.1` | Agent identity |
 | `OIDAICDelegationAuthorization` | `1.3.6.1.4.1.66257.1.1.2` | Delegation authorization signature |
-| `OIDDelegationDepthControl` | `1.3.6.1.4.1.66257.1.1.4` | Delegation depth control (FUTURE) |
+| `OIDDelegationDepthControl` | `1.3.6.1.4.1.66257.1.1.4` | Delegation depth control (single-level: `chainDepth = 0`) |
 | `OIDDDCChainDepth` | `1.3.6.1.4.1.66257.1.1.4.1` | chainDepth |
 | `OIDDDCMaxDepth` | `1.3.6.1.4.1.66257.1.1.4.2` | maxDepth |
 
@@ -340,6 +453,8 @@ type ResourceScope struct { ... }     // Resource scope
 | `OIDSigRSAWithSHA256/384/512` | RSA + SHA-2 |
 | `OIDSigRSAPSSWithSHA256` | RSA-PSS + SHA-256 |
 | `OIDSigEd25519` | Ed25519 |
+| `OIDSigMLDSA44` / `OIDSigMLDSA65` / `OIDSigMLDSA87` | Pure ML-DSA (RFC 9881) |
+| `OIDCompMLDSA*` | Composite ML-DSA OIDs (RFC 10073; 16 of 18 implemented) |
 
 ### Hash Algorithms
 
@@ -380,7 +495,6 @@ Algorithm name → OID mapping table:
 | `sha3-256` | 32 bytes |
 | `sha3-384` | 48 bytes |
 | `sha3-512` | 64 bytes |
-| `sm3` | 32 bytes |
 
 ### HashOutputLen
 
@@ -393,7 +507,7 @@ Algorithm name → output byte length mapping table (same as above).
 | Constant | Value | Description |
 |------|-----|------|
 | `MaxCapabilities` | 256 | Maximum number of AIC.capabilities entries |
-| `MaxAuthorizationConstraints` | 8 | Default recommended limit for authorization constraint count |
+| `MaxAuthorizationConstraints` | 32 | Maximum authorization constraint count |
 | `MaxExtensionsSlots` | 32 | Maximum capacity of AIC.extensions slots |
 | `MaxGrantEntries` | 256 | Maximum number of PrincipalAuthorization.grants entries |
 | `MaxConstraintParams` | 512 | Maximum bytes per constraint parameters |
@@ -402,7 +516,9 @@ Algorithm name → output byte length mapping table (same as above).
 | `MaxRequestedLifetime` | 86400 | Upper bound for requestedLifetime (seconds, 24h) |
 | `MinRequestedLifetime` | 3600 | Recommended lower bound for requestedLifetime (seconds, 1h) |
 | `MaxRecommendedCertDERSize` | 12288 | Recommended upper bound for AIC certificate DER (12KB) |
-| `MaxHardCertDERSize` | 16384 | Hard reject upper bound for AIC certificate DER (16KB) |
+| `MaxHardCertDERSize` | 16384 | Hard reject upper bound for classical AIC certificate DER (16KB) |
+| `MaxRecommendedPQCCertDERSize` | 16384 | Recommended upper bound for PQC AIC certificate DER (16KB) |
+| `MaxHardPQCCertDERSize` | 32768 | Hard upper bound for PQC AIC certificate DER (32KB) |
 | `MaxConcurrentMin` | 1 | Minimum value for max-concurrent constraint |
 | `MaxConcurrentMax` | 1024 | Maximum value for max-concurrent constraint |
 | `ConstraintConcurrentKey` | `"max-concurrent"` | capabilityId for the max-concurrent constraint |
@@ -489,8 +605,4 @@ parsed, err := pki.ParsePrincipalUid("acme:alice:abc123")
 if err != nil {
     log.Fatal(err)
 }
-
-// SM3 national standard hash
-digest := pki.SM3Sum([]byte("hello"))
-fmt.Printf("SM3: %x\n", digest)
 ```

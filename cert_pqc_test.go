@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
 	"math/big"
 	"testing"
 	"time"
@@ -70,6 +71,147 @@ func TestPQCCertificateChainAndCreation(t *testing.T) {
 	bad.Signature = badSig
 	if err := CheckSignatureFrom(&bad, ca); err == nil {
 		t.Fatal("tampered PQC certificate signature accepted")
+	}
+}
+
+func TestPQCCertificateChainPathLenConstraint(t *testing.T) {
+	rootKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	interKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	leafKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	now := time.Now()
+	rootTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(20), Subject: pkix.Name{CommonName: "root-pathlen0"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, MaxPathLen: 0, MaxPathLenZero: true,
+		KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+	}
+	rootDER, err := CreateCertificate(rand.Reader, rootTmpl, rootTmpl, rootKey.Public(), rootKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, _ := x509.ParseCertificate(rootDER)
+	// Root has pathLen=0 but signs an intermediate: this chain must be rejected.
+	interTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(21), Subject: pkix.Name{CommonName: "inter-under-pathlen0"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, MaxPathLen: 0, MaxPathLenZero: true,
+		KeyUsage: x509.KeyUsageCertSign,
+	}
+	interDER, err := CreateCertificate(rand.Reader, interTmpl, root, interKey.Public(), rootKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inter, _ := x509.ParseCertificate(interDER)
+	leafTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(22), Subject: pkix.Name{CommonName: "leaf"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		KeyUsage: x509.KeyUsageDigitalSignature,
+	}
+	leafDER, err := CreateCertificate(rand.Reader, leafTmpl, inter, leafKey.Public(), interKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, _ := x509.ParseCertificate(leafDER)
+	if _, err := VerifyCertificateChain(leaf, []*x509.Certificate{inter}, []*x509.Certificate{root}, nil, now); err == nil {
+		t.Fatal("closed-off chain with pathLen=0 root accepted")
+	}
+}
+
+func TestPQCCertificateChainRejectsUnknownCriticalExtension(t *testing.T) {
+	caKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	leafKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	now := time.Now()
+	caTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(30), Subject: pkix.Name{CommonName: "ca-crit"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+	}
+	caDER, _ := CreateCertificate(rand.Reader, caTmpl, caTmpl, caKey.Public(), caKey)
+	ca, _ := x509.ParseCertificate(caDER)
+	leafTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(31), Subject: pkix.Name{CommonName: "leaf-crit"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		ExtraExtensions: []pkix.Extension{{Id: asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 66257, 99, 99}, Critical: true, Value: []byte{0x05, 0x00}}},
+	}
+	leafDER, err := CreateCertificate(rand.Reader, leafTmpl, ca, leafKey.Public(), caKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, _ := x509.ParseCertificate(leafDER)
+	if _, err := VerifyCertificateChain(leaf, nil, []*x509.Certificate{ca}, nil, now); err == nil {
+		t.Fatal("PQC chain with unknown critical extension accepted")
+	}
+}
+
+func TestPQCCertificateChainPolicy(t *testing.T) {
+	caKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	leafKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	now := time.Now()
+	caTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(50), Subject: pkix.Name{CommonName: "ca-policy"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+	}
+	caDER, _ := CreateCertificate(rand.Reader, caTmpl, caTmpl, caKey.Public(), caKey)
+	ca, _ := x509.ParseCertificate(caDER)
+	policyOID, _ := x509.OIDFromInts([]uint64{1, 2, 3, 4})
+	leafTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(51), Subject: pkix.Name{CommonName: "leaf-policy"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		Policies: []x509.OID{policyOID},
+	}
+	leafDER, _ := CreateCertificate(rand.Reader, leafTmpl, ca, leafKey.Public(), caKey)
+	leaf, _ := x509.ParseCertificate(leafDER)
+	if _, err := VerifyCertificateChain(leaf, nil, []*x509.Certificate{ca}, nil, now); err != nil {
+		t.Fatalf("valid policy chain rejected: %v", err)
+	}
+
+	// Require explicit policy with a leaf that carries none must fail.
+	ca2Tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(52), Subject: pkix.Name{CommonName: "ca-explicit-policy"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+		// PolicyConstraints: requireExplicitPolicy = 0 (DER: SEQUENCE { [0] 0 })
+		ExtraExtensions: []pkix.Extension{{
+			Id: asn1.ObjectIdentifier{2, 5, 29, 36}, Critical: true,
+			Value: []byte{0x30, 0x03, 0x80, 0x01, 0x00},
+		}},
+	}
+	ca2DER, _ := CreateCertificate(rand.Reader, ca2Tmpl, ca2Tmpl, caKey.Public(), caKey)
+	ca2, _ := x509.ParseCertificate(ca2DER)
+	leaf2Tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(53), Subject: pkix.Name{CommonName: "leaf-no-policy"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+	}
+	leaf2DER, _ := CreateCertificate(rand.Reader, leaf2Tmpl, ca2, leafKey.Public(), caKey)
+	leaf2, _ := x509.ParseCertificate(leaf2DER)
+	if _, err := VerifyCertificateChain(leaf2, nil, []*x509.Certificate{ca2}, nil, now); err == nil {
+		t.Fatal("chain violating RequireExplicitPolicy accepted")
+	}
+}
+
+func TestPQCCertificateChainNameConstraints(t *testing.T) {
+	caKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	leafKey, _ := MLDSAGenerateKey("ML-DSA-65")
+	now := time.Now()
+	caTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(40), Subject: pkix.Name{CommonName: "ca-nc"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+		ExcludedDNSDomains:          []string{"blocked.example"},
+		PermittedDNSDomainsCritical: true,
+	}
+	caDER, _ := CreateCertificate(rand.Reader, caTmpl, caTmpl, caKey.Public(), caKey)
+	ca, _ := x509.ParseCertificate(caDER)
+	leafTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(41), Subject: pkix.Name{CommonName: "leaf-nc"},
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour),
+		DNSNames: []string{"evil.blocked.example"},
+	}
+	leafDER, _ := CreateCertificate(rand.Reader, leafTmpl, ca, leafKey.Public(), caKey)
+	leaf, _ := x509.ParseCertificate(leafDER)
+	if _, err := VerifyCertificateChain(leaf, nil, []*x509.Certificate{ca}, nil, now); err == nil {
+		t.Fatal("PQC chain violating excluded DNS name constraint accepted")
 	}
 }
 

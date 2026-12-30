@@ -250,6 +250,9 @@ func VerifyCertificateChain(leaf *x509.Certificate, intermediates, roots []*x509
 	}
 	filtered := paths[:0]
 	for _, chain := range paths {
+		if err := checkPQCChainConstraints(chain, now); err != nil {
+			continue
+		}
 		// Re-check EKU across the whole chain (parents with an EKU restriction
 		// must also permit the requested usage, like x509's checkChainForKeyUsage).
 		if checkChainKeyUsage(chain, keyUsages) {
@@ -257,9 +260,64 @@ func VerifyCertificateChain(leaf *x509.Certificate, intermediates, roots []*x509
 		}
 	}
 	if len(filtered) == 0 {
-		return nil, fmt.Errorf("certificate: chain key usage does not permit %v", keyUsages)
+		return nil, fmt.Errorf("certificate: no valid PQC chain satisfying constraints/key usage")
 	}
 	return filtered, nil
+}
+
+// checkPQCChainConstraints applies the RFC 5280 structural checks that the
+// reduced PQC path builder must still enforce: no unhandled critical
+// extensions, validity, basic constraints on issuers, and pathLenConstraint.
+// (Full policy/name-constraint processing remains in core.VerifyPath; this
+// closes the obvious path-length/critical-extension gaps for callers such as
+// aic-verifier.)
+func checkPQCChainConstraints(chain []*x509.Certificate, now time.Time) error {
+	if len(chain) == 0 {
+		return fmt.Errorf("certificate: empty chain")
+	}
+	for _, c := range chain {
+		if c == nil {
+			return fmt.Errorf("certificate: nil certificate in chain")
+		}
+		if now.Before(c.NotBefore) || now.After(c.NotAfter) {
+			return fmt.Errorf("certificate: %s not valid at %s", c.Subject.String(), now.UTC().Format(time.RFC3339))
+		}
+		if len(c.UnhandledCriticalExtensions) > 0 {
+			return fmt.Errorf("certificate: %s has unhandled critical extensions %v", c.Subject.String(), c.UnhandledCriticalExtensions)
+		}
+	}
+	for i := 1; i < len(chain); i++ {
+		ca := chain[i]
+		if ca.Version == 3 && !ca.BasicConstraintsValid {
+			return fmt.Errorf("certificate: issuer %s has no basic constraints", ca.Subject.String())
+		}
+		if ca.BasicConstraintsValid && !ca.IsCA {
+			return fmt.Errorf("certificate: issuer %s is not a CA", ca.Subject.String())
+		}
+		if ca.KeyUsage != 0 && ca.KeyUsage&x509.KeyUsageCertSign == 0 {
+			return fmt.Errorf("certificate: issuer %s lacks keyCertSign", ca.Subject.String())
+		}
+		intermediatesBelow := i - 1
+		if ca.MaxPathLenZero && intermediatesBelow > 0 {
+			return fmt.Errorf("certificate: pathLenConstraint 0 exceeded at %s", ca.Subject.String())
+		}
+		if ca.MaxPathLen > 0 && intermediatesBelow > ca.MaxPathLen {
+			return fmt.Errorf("certificate: pathLenConstraint %d exceeded at %s", ca.MaxPathLen, ca.Subject.String())
+		}
+	}
+	for i := 0; i < len(chain); i++ {
+		for j := i + 1; j < len(chain); j++ {
+			if reason := checkNameConstraints(chain[j], chain[i]); reason != "" {
+				return fmt.Errorf("certificate: name constraint violation (issuer %s): %s", chain[j].Subject.String(), reason)
+			}
+		}
+	}
+	if chainNeedsPolicyCheck(chain) {
+		if err := checkPQCChainPolicy(chain); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func checkChainKeyUsage(chain []*x509.Certificate, keyUsages []x509.ExtKeyUsage) bool {

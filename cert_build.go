@@ -240,8 +240,12 @@ func signTBSCertificate(randReader io.Reader, signer crypto.Signer, template *x5
 	if name, _, err := MLDSAPublicKeyInfo(signer.Public()); err == nil {
 		return MLDSASign(name, signer, tbs)
 	}
-	if cp, ok := signer.(*CompositePrivateKey); ok {
-		return CompositeMLDSASign(cp, tbs)
+	if _, ok := signer.Public().(*CompositePublicKey); ok {
+		if cp, ok := signer.(*CompositePrivateKey); ok {
+			return CompositeMLDSASign(cp, tbs)
+		}
+		// Generic crypto.Signer (e.g. remote HSM) signs the raw message.
+		return signer.Sign(randReader, tbs, crypto.Hash(0))
 	}
 	if _, ok := signer.Public().(ed25519.PublicKey); ok {
 		return signer.Sign(randReader, tbs, crypto.Hash(0))

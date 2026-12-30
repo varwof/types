@@ -5,6 +5,7 @@ package pki
 
 import (
 	"crypto"
+	"crypto/rand"
 	"encoding/asn1"
 	"fmt"
 
@@ -153,15 +154,23 @@ func MLDSASignWithContext(alg string, signer crypto.Signer, msg, ctx []byte) ([]
 	if len(ctx) > 255 {
 		return nil, fmt.Errorf("mldsa: context length %d exceeds 255", len(ctx))
 	}
-	sk, ok := signer.(sign.PrivateKey)
-	if !ok {
+	if sk, ok := signer.(sign.PrivateKey); ok {
+		if sk.Scheme().Name() != alg {
+			return nil, fmt.Errorf("mldsa: signer is %s, want %s", sk.Scheme().Name(), alg)
+		}
+		opts := &sign.SignatureOpts{Context: string(ctx)}
+		return scheme.Sign(sk, msg, opts), nil
+	}
+	// Generic crypto.Signer (e.g. remote HSM): verify the advertised public
+	// key algorithm and delegate raw-message signing to the signer.
+	pubName, _, err := MLDSAPublicKeyInfo(signer.Public())
+	if err != nil || pubName != alg {
 		return nil, fmt.Errorf("mldsa: %s requires an ML-DSA signer, got %T", alg, signer)
 	}
-	if sk.Scheme().Name() != alg {
-		return nil, fmt.Errorf("mldsa: signer is %s, want %s", sk.Scheme().Name(), alg)
+	if len(ctx) > 0 {
+		return nil, fmt.Errorf("mldsa: generic signer cannot bind an application context")
 	}
-	opts := &sign.SignatureOpts{Context: string(ctx)}
-	return scheme.Sign(sk, msg, opts), nil
+	return signer.Sign(rand.Reader, msg, crypto.Hash(0))
 }
 
 // MLDSAVerify verifies a pure ML-DSA signature with an empty context.

@@ -1,0 +1,40 @@
+name: PQC interop
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  interop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: types
+      - uses: actions/checkout@v4
+        with:
+          repository: varwof/aic-lib-java
+          path: aic-lib-java
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          repository: varwof/aic-lib-dotnet
+          path: aic-lib-dotnet
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: types/go.mod
+          cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Composite ML-DSA cross-language interop
+        run: ./types/scripts/check-pqc-interop.sh

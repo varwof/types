@@ -15,6 +15,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/sha512"
+	"encoding/asn1"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -133,11 +134,13 @@ func signBytes(alg string, input []byte, key crypto.Signer) ([]byte, error) {
 	case "PS512":
 		return signRSAPSS(input, key, crypto.SHA512)
 	case "EdDSA", "Ed25519":
-		priv, ok := key.(ed25519.PrivateKey)
-		if !ok {
-			return nil, fmt.Errorf("%s requires ed25519.PrivateKey, got %T", alg, key)
+		if priv, ok := key.(ed25519.PrivateKey); ok {
+			return ed25519.Sign(priv, input), nil
 		}
-		return ed25519.Sign(priv, input), nil
+		if _, ok := key.Public().(ed25519.PublicKey); !ok {
+			return nil, fmt.Errorf("%s requires an Ed25519 key, got %T", alg, key.Public())
+		}
+		return key.Sign(rand.Reader, input, crypto.Hash(0))
 	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
 		return pki.MLDSASign(alg, key, input)
 	}
@@ -145,17 +148,30 @@ func signBytes(alg string, input []byte, key crypto.Signer) ([]byte, error) {
 }
 
 func signES(input []byte, key crypto.Signer, curve elliptic.Curve, h crypto.Hash) ([]byte, error) {
-	priv, ok := key.(*ecdsa.PrivateKey)
-	if !ok {
-		return nil, fmt.Errorf("ES256 requires *ecdsa.PrivateKey")
-	}
-	if priv.Curve != curve {
-		return nil, fmt.Errorf("ES256 requires a P-256 key")
+	pub, ok := key.Public().(*ecdsa.PublicKey)
+	if !ok || pub.Curve != curve {
+		return nil, fmt.Errorf("ES256 requires a P-256 key, got %T", key.Public())
 	}
 	digest := hashDigest(h, input)
-	r, s, err := ecdsa.Sign(rand.Reader, priv, digest)
-	if err != nil {
-		return nil, err
+	var r, s *big.Int
+	if priv, ok := key.(*ecdsa.PrivateKey); ok {
+		var err error
+		r, s, err = ecdsa.Sign(rand.Reader, priv, digest)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		// Generic crypto.Signer (e.g. remote HSM): ECDSA Sign returns ASN.1 DER.
+		der, err := key.Sign(rand.Reader, digest, h)
+		if err != nil {
+			return nil, err
+		}
+		var sig struct{ R, S *big.Int }
+		rest, err := asn1.Unmarshal(der, &sig)
+		if err != nil || len(rest) != 0 || sig.R == nil || sig.S == nil {
+			return nil, fmt.Errorf("ES256: invalid ECDSA signature from signer")
+		}
+		r, s = sig.R, sig.S
 	}
 	size := (curve.Params().BitSize + 7) / 8
 	out := make([]byte, 2*size)
@@ -165,21 +181,26 @@ func signES(input []byte, key crypto.Signer, curve elliptic.Curve, h crypto.Hash
 }
 
 func signRSAPKCS1(input []byte, key crypto.Signer, h crypto.Hash) ([]byte, error) {
-	priv, ok := key.(*rsa.PrivateKey)
-	if !ok {
-		return nil, fmt.Errorf("RS256 requires *rsa.PrivateKey")
+	if _, ok := key.Public().(*rsa.PublicKey); !ok {
+		return nil, fmt.Errorf("RS256 requires an RSA key, got %T", key.Public())
 	}
 	digest := hashDigest(h, input)
-	return rsa.SignPKCS1v15(rand.Reader, priv, h, digest)
+	if priv, ok := key.(*rsa.PrivateKey); ok {
+		return rsa.SignPKCS1v15(rand.Reader, priv, h, digest)
+	}
+	return key.Sign(rand.Reader, digest, h)
 }
 
 func signRSAPSS(input []byte, key crypto.Signer, h crypto.Hash) ([]byte, error) {
-	priv, ok := key.(*rsa.PrivateKey)
-	if !ok {
-		return nil, fmt.Errorf("PS256 requires *rsa.PrivateKey")
+	if _, ok := key.Public().(*rsa.PublicKey); !ok {
+		return nil, fmt.Errorf("PS256 requires an RSA key, got %T", key.Public())
 	}
 	digest := hashDigest(h, input)
-	return rsa.SignPSS(rand.Reader, priv, h, digest, &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash, Hash: h})
+	opts := &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash, Hash: h}
+	if priv, ok := key.(*rsa.PrivateKey); ok {
+		return rsa.SignPSS(rand.Reader, priv, h, digest, opts)
+	}
+	return key.Sign(rand.Reader, digest, opts)
 }
 
 func hashDigest(h crypto.Hash, input []byte) []byte {

@@ -5,4 +5,4 @@
 package pki
 
 // Version is the package version, set via -ldflags -X github.com/varwof/types.Version=x.y.z.
-var Version = "0.10.1"
+var Version = "0.10.2"

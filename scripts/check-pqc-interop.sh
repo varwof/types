@@ -33,4 +33,9 @@ echo "== Java PQC/interop tests =="
 echo "== .NET PQC/interop tests =="
 (cd "$ROOT/aic-lib-dotnet" && dotnet test --nologo --filter 'FullyQualifiedName~CompositeInterop|FullyQualifiedName~Pqc')
 
+if [ -n "${OPENAIC_OPENSSL:-}" ] || [ -n "${OPENSSL_BIN:-}" ]; then
+    echo "== OpenSSL 3.5+ PQC protocol verification =="
+    "$TYPES_DIR/scripts/check-pqc-openssl.sh"
+fi
+
 echo "pqc interop: ok"
